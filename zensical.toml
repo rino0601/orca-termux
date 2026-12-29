@@ -1,34 +1,35 @@
 [project]
-site_name = "Orca Userland"
-site_description = "mise + uv + zensical 개발 환경"
-
+site_name = "Orca on Termux"
+site_description = "Android ARM64에서 Orca 헤드리스 서버 설치, 모바일 연결과 복구"
 extra_javascript = ["javascripts/code-copy-a11y.js"]
 
 nav = [
-    { "Home" = "index.md" },
+    { "홈" = "index.md" },
     { "튜토리얼" = [
-        { "UserLAnd에서 Orca 서버 시작하기" = "tutorials/userland-orca-server.md" },
+        { "처음 설치하고 연결하기" = "tutorials/termux-orca-server.md" },
     ]},
     { "실전 가이드" = [
-        { "개발 환경 설정하기" = "how-to/run-setup.md" },
-        { "모바일 페어링 링크 다시 얻기" = "how-to/get-mobile-pairing-link.md" },
-        { "자동 실행 다시 켜기" = "how-to/enable-autostart.md" },
-        { "자동 실행 끄기·되돌리기" = "how-to/disable-autostart.md" },
-        { "서버 로그에서 상태·오류 확인하기" = "how-to/check-server-logs.md" },
-        { "gh 바이너리를 GitHub 릴리즈로 설치하기" = "how-to/install-gh-from-release.md" },
-        { "서버가 안 뜰 때 진단하기" = "how-to/diagnose-server-not-starting.md" },
+        { "모바일 링크와 QR" = "how-to/get-mobile-pairing-link.md" },
+        { "다른 기기 연결" = "how-to/network.md" },
+        { "자동 시작 켜기" = "how-to/enable-autostart.md" },
+        { "자동 시작 끄기" = "how-to/disable-autostart.md" },
+        { "업그레이드와 롤백" = "how-to/upgrade.md" },
+        { "로그 확인" = "how-to/check-server-logs.md" },
+        { "설치와 시작 실패 진단" = "how-to/diagnose-server-not-starting.md" },
+        { "GitHub CLI" = "how-to/install-gh.md" },
+        { "문서 빌드" = "how-to/run-setup.md" },
     ]},
     { "레퍼런스" = [
-        { "CLI와 serve 플래그" = "reference/cli-and-serve.md" },
-        { "경로와 버전" = "reference/paths-and-versions.md" },
+        { "명령과 옵션" = "reference/cli-and-serve.md" },
+        { "경로, 버전과 검증 범위" = "reference/paths-and-versions.md" },
     ]},
     { "설명" = [
-        { "Diátaxis 4분류 개요" = "explanation/diataxis.md" },
-        { "git 훅과 --hook-command" = "explanation/hook-command.md" },
-        { "UserLAnd/PRoot 환경" = "explanation/userland-proot.md" },
-        { "serve 런처와 앱 컨텍스트" = "explanation/serve-launcher.md" },
-        { "모바일 페어링과 네트워크 노출" = "explanation/mobile-pairing-network.md" },
-        { "flock 락과 idempotent 자동 실행" = "explanation/flock-autostart.md" },
+        { "Bionic과 glibc" = "explanation/termux-glibc.md" },
+        { "실행기와 호환 코드" = "explanation/serve-launcher.md" },
+        { "네트워크 노출" = "explanation/mobile-pairing-network.md" },
+        { "runit과 Android" = "explanation/runit.md" },
+        { "Diátaxis" = "explanation/diataxis.md" },
+        { "Git 훅과 --hook-command" = "explanation/hook-command.md" },
     ]},
 ]
 

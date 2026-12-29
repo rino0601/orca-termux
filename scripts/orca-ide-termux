@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+unset LD_PRELOAD LD_LIBRARY_PATH
+root="$HOME/.local/share/orca-server"
+node="$root/runtimes/node-$(cat "$root/orcad/.runtime-node")/bin/node"
+export ORCA_USER_DATA_PATH="$HOME/.config/orca"
+export ORCA_TERMUX_NODE_WRAPPER="$node" ELECTRON_RUN_AS_NODE=1 ORCA_SERVE_RUNTIME=orcad
+export NODE_OPTIONS="--require $root/termux/termux-shim.js"
+export NODE_EXTRA_CA_CERTS="${NODE_EXTRA_CA_CERTS:-$PREFIX/glibc/etc/ssl/certs/ca-certificates.crt}"
+cd "$HOME"
+exec "$node" "$root/orcad/out/cli/index.js" "$@"

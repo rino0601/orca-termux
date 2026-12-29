@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+# Ask the running server for its current offer instead of replaying old logs.
+args=(pair --mobile)
+if [[ ${1:-} == --rotate ]]; then args+=(--rotate); shift; fi
+if (( $# > 1 )) || [[ ${1:-} == -* ]]; then
+    echo 'usage: orca-pair [--rotate] [address]' >&2
+    exit 2
+fi
+if [[ -n ${1:-} ]]; then args+=(--address "$1"); fi
+exec "$PREFIX/bin/orca-ide-termux" "${args[@]}"

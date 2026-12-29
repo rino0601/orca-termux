@@ -1,33 +1,37 @@
-# 모바일 페어링 링크 다시 얻기
+# 모바일 링크와 QR 다시 받기
 
-서버를 재시작하지 않고 휴대폰 Orca 앱을 연결할 `orca://` 링크를 다시 발급한다.
+서버가 ready인 상태에서 기기의 Termux를 엽니다. 이 저장소의 `orca-pair`는 실행 중인 서버에 요청합니다. [기존 설치의 동명 명령](../reference/paths-and-versions.md)은 동작이 다릅니다.
 
-전제 조건: Orca 서버가 떠 있고(확인: [서버 상태 확인](check-server-logs.md)) `~/.config/orca/cli/bin/orca`가 실행 가능하다.
-
-## 1. 링크 발급
+## 같은 기기에서 열기
 
 ```sh
-orca pair --mobile --address 127.0.0.1
+orca-pair 127.0.0.1
 ```
 
-예상 결과: `The client will connect to ws://127.0.0.1:6768.`와 `orca://...` 링크 한 줄.
-
-## 2. 새 offer로 강제 갱신
-
-같은 offer를 버리고 새 링크가 필요할 때만 `--rotate`를 붙인다.
+QR과 링크가 표시됩니다. 터미널이 링크를 열지 못하면 다음 명령으로 Android에 전달합니다. 출력이나 클립보드 기록을 공유하지 마세요.
 
 ```sh
-orca pair --mobile --address 127.0.0.1 --rotate
+link=$(orca-ide-termux pair --mobile --address 127.0.0.1 --json |
+    sed -nE 's/.*"pairingUrl":[[:space:]]*"(orca:\/\/[^"]+)".*/\1/p')
+if [ -n "$link" ]; then
+    am start -a android.intent.action.VIEW -d "$link"
+fi
+unset link
 ```
 
-예상 결과: 이전과 다른 `orca://...` 링크 한 줄.
+앱에서 연결 후 `orca-ide-termux pair devices`로 기기 목록을 확인합니다. 다른 전화에서 스캔하려면 [Wi-Fi 주소](network.md)를 사용합니다.
 
-## 성공 확인
+## 링크가 노출됐을 때
 
 ```sh
-orca pair --mobile --address 127.0.0.1 --json | grep -E '"available"|"scope"|"endpoint"'
+orca-pair --rotate 127.0.0.1
+orca-ide-termux pair devices
 ```
 
-→ `"available": true`, `"scope": "mobile"`, `"endpoint": "ws://127.0.0.1:6768"`.
+미사용 링크를 교체해도 이미 연결한 기기는 남습니다. 알 수 없는 기기는 목록에서 ID를 확인하고 해당 ID만 입력해 해제합니다.
 
-출력된 링크를 휴대폰 Orca 앱에 붙여넣으면 연결된다. 링크는 비밀번호처럼 다룬다. 링크가 갱신되는 시점과 노출 범위는 [모바일 페어링과 네트워크 노출](../explanation/mobile-pairing-network.md)에 있다.
+```sh
+read -r -p '해제할 기기 ID: ' device
+[ -n "$device" ] && orca-ide-termux pair revoke "$device"
+orca-ide-termux pair devices
+```

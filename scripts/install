@@ -1,0 +1,113 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Run from a checkout. Never start or stop a service here.
+set -euo pipefail
+umask 077
+unset LD_PRELOAD LD_LIBRARY_PATH NODE_OPTIONS
+die() { echo "$*" >&2; exit 1; }
+src=$(cd "$(dirname "$0")" && pwd)
+base="$HOME/.local/share"
+dest="$base/orca-server"
+service="$PREFIX/var/service/orca"
+glibc="$PREFIX/glibc"
+patch="$glibc/bin/patchelf"
+loader="$glibc/lib/ld-linux-aarch64.so.1"
+commands=(orca-ide-termux orca-serve orca-pair)
+mode=${1:-}
+version=${2:-}
+[[ $(uname -m) == aarch64 && $(uname -o) == Android ]] || die 'Android ARM64 전용입니다.'
+[[ -x $patch && -x $loader && -r $glibc/etc/ssl/certs/ca-certificates.crt ]] ||
+    die 'glibc, patchelf-glibc, ca-certificates-glibc를 확인하세요.'
+mkdir -p "$base"
+exec 9>"$base/.orca-install.lock"
+flock -n 9 || die '다른 설치가 진행 중입니다.'
+absent() { [[ ! -e $1 && ! -L $1 ]] || die "이미 존재합니다: $1"; }
+offline() {
+    [[ -f $service/down && $(sv status "$service") == down:* ]] ||
+        die '먼저 sv-disable orca로 중지하고 상태를 확인하세요.'
+}
+case "$mode" in
+    install)
+        absent "$dest"
+        absent "$service"
+        absent "$HOME/.config/orca"
+        for name in "${commands[@]}"; do absent "$PREFIX/bin/$name"; done
+        ;;
+    upgrade|rollback)
+        [[ -f $dest/termux/managed ]] || die '이 저장소에서 설치한 서버만 교체합니다.'
+        offline
+        ;;
+    *) die 'usage: bash scripts/install {install VERSION|upgrade VERSION|rollback}' ;;
+esac
+
+work=$(mktemp -d "$base/.orca.XXXXXXXX")
+trap 'rm -r -- "$work"' EXIT
+stage="$work/server"
+if [[ $mode == rollback ]]; then
+    [[ $# == 1 && -f $dest.previous/termux/managed ]] || die '이전 설치가 없습니다.'
+    stage="$dest.previous"
+else
+    [[ $# == 2 && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die '버전 예시: 1.4.326'
+    url="https://github.com/stablyai/orca/releases/download/v$version"
+    archive=orca-server-linux-arm64.tar.gz
+    (
+        cd "$work"
+        for file in "$archive" orca-server-sha256sums.txt; do
+            curl -fsSL --retry 2 --proto '=https' -o "$file" "$url/$file"
+        done
+        grep -E '^[[:xdigit:]]{64}  orca-server-linux-arm64\.tar\.gz$' orca-server-sha256sums.txt |
+            sha256sum -c -
+        mkdir "$stage"
+        tar -xzf "$archive" --strip-components=1 -C "$stage"
+    )
+    grep -Fxq "orca $version" "$stage/VERSION" || die '버전이 다릅니다.'
+    mkdir "$stage/termux"
+    for file in "${commands[@]}" termux-shim.js run log-run; do
+        install -m 700 "$src/$file" "$stage/termux/$file"
+    done
+    node="$stage/runtimes/node-$(cat "$stage/orcad/.runtime-node")/bin/node"
+    "$patch" --set-interpreter "$loader" "$node"
+    for file in "$stage"/orcad/bin/*; do
+        if "$patch" --print-interpreter "$file" >/dev/null 2>&1; then
+            "$patch" --set-interpreter "$loader" --set-rpath "$glibc/lib" "$file"
+        fi
+    done
+    # Recalculate the identity after changing ELF files, away from the live profile.
+    mkdir "$work/home"
+    artifact=$(HOME="$work/home" ORCA_USER_DATA_PATH="$work/home/profile" \
+        NODE_OPTIONS="--require $stage/termux/termux-shim.js" \
+        "$node" "$stage/orcad/orcad.js" --orcad-startup-preflight \
+        11111111-1111-4111-8111-111111111111 |
+        grep '"type":"orca_profile_state_ready"' |
+        sed -nE 's/.*"artifactVersion":"([^"]+)".*/\1/p')
+    [[ -n $artifact && $artifact != *$'\n'* ]] || die 'artifactVersion 확인 실패'
+    printf '%s\n' "$artifact" > "$stage/orcad/.version"
+    touch "$stage/termux/managed"
+fi
+
+if [[ $mode == install ]]; then
+    mkdir -p "$HOME/.config/orca" "$PREFIX/var/service" "$work/service/log"
+    touch "$work/service/down"
+    mv -T "$stage" "$dest"
+    for name in "${commands[@]}"; do ln -s "$dest/termux/$name" "$PREFIX/bin/$name"; done
+    ln -s "$dest/termux/run" "$work/service/run"
+    ln -s "$dest/termux/log-run" "$work/service/log/run"
+    mv -T "$work/service" "$service"
+else
+    offline
+    # Keep the outgoing installation even if activation fails.
+    old="$base/orca-server.saved.$(date +%s).$$"
+    mv -T "$dest" "$old"
+    if ! mv -T "$stage" "$dest"; then
+        mv -T "$old" "$dest"
+        die '교체 실패, 원본 복원'
+    fi
+    if [[ -d $dest.previous ]]; then
+        mv -T "$dest.previous" "$old.older"
+        echo "이전 백업 보관: $old.older"
+    fi
+    mv -T "$old" "$dest.previous"
+fi
+node="$dest/runtimes/node-$(cat "$dest/orcad/.runtime-node")/bin/node"
+"$node" "$dest/termux/termux-shim.js"
+"$PREFIX/bin/orca-ide-termux" --version
+echo '설치 완료. 서비스는 중지 상태입니다.'

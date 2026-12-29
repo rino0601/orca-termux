@@ -1,0 +1,4 @@
+#!/data/data/com.termux/files/usr/bin/sh
+exec 2>&1
+export PATH="$PREFIX/bin:$PATH"
+exec "$PREFIX/bin/orca-serve"

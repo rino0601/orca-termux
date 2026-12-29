@@ -14,7 +14,7 @@ uv가 만든 `.venv`는 저장소 안에 있으며 worktree마다 따로 생긴�
 
 `--hook-command 'uv run prek'`는 훅에 `exec uv run prek hook-impl ...`를 적는다. 훅이 실행되는 순간 셸이 `uv`를 PATH에서 찾고, uv가 현재 프로젝트의 `.venv`에서 prek을 찾는다. 버전이 바뀌거나 worktree가 바뀌어도 그 시점의 올바른 실행 파일을 다시 계산하므로, 훅을 다시 설치하지 않아도 따라온다.
 
-`mise run setup`에 `--force`가 붙어 있는 이유도 여기에 있다. 이미 있는 훅을 같은 런처 문자열로 덮어써야 예전에 깨진 절대경로 shim이 남지 않는다. 설치 절차는 [개발 환경 준비하기](../how-to/run-setup.md)에 있다.
+`mise run setup`에 `--force`가 붙어 있는 이유도 여기에 있다. 이미 있는 훅을 같은 런처 문자열로 덮어써야 예전에 깨진 절대경로 shim이 남지 않는다. 설치 절차는 [문서 사이트 빌드하기](../how-to/run-setup.md)에 있다.
 
 ## 여전히 필요한 조건
 

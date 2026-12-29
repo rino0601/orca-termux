@@ -1,45 +1,36 @@
-# 경로와 버전 레퍼런스
+# 경로, 버전과 검증 범위
 
-이 문서는 Orca 서버가 사용하는 파일·로그 경로와 이 저장소 도구의 버전을 기술한다.
+기준 환경은 Android ARM64, Termux 기본 패키지 경로 `$PREFIX=/data/data/com.termux/files/usr`, Linux ARM64 Orca 1.4.326입니다. 저장소의 `scripts/`가 설치 원본입니다.
 
-## 파일과 로그 경로
-
-| 이름 | 경로 | 권한 | 설명 |
-| --- | --- | --- | --- |
-| 자동 실행 스크립트 | `~/.config/orca/autostart-orca-serve.sh` | `700` (`-rwx------`) | 대화형 셸에서 서버를 한 번 시작한다. 이미 떠 있으면 아무 동작도 하지 않는다. |
-| lock v2 | `~/.config/orca/logs/orca-autostart.lock.v2` | `600` | `flock -n 9`이 잡는 락 파일. 동시 터미널 열기를 직렬화한다. |
-| 자동 실행 로그 | `~/.config/orca/logs/orca-autostart.log` | `600` (`-rw-------`) | `starting:` / `already serving ... no action` 상태 마커를 남긴다. |
-| 데몬 로그 | `~/.config/orca/logs/daemon.log` | `600` | 데몬의 오류·실패 메시지. |
-| 추적 로그 | `~/.config/orca/logs/orcad.trace.ndjson` | `600` | orcad 이벤트의 NDJSON 스트림. |
-| CLI 래퍼 | `~/.config/orca/cli/bin/orca` | `700` | `status`/`pair` 전용 래퍼. |
-| serve 런처 | `/opt/orca-server/bin/orca-ide` | `755` | 릴리즈 기본 런처. serve에 사용한다. |
-| `.bashrc` 마커 블록 | `~/.bashrc`의 `# >>> orca-server-autostart (UserLAnd) >>>` ~ `# <<< orca-server-autostart (UserLAnd) <<<` | `644` | 대화형 셸에서 상태 메시지와 `pairingUrl` 한 줄을 출력한다. 비대화형 셸은 무영향. |
-| `.bashrc` 백업 | `~/.bashrc.bak-<YYYYMMDD>-<HHMMSS>-<라벨>` | `644` | 설치 시 타임스탬프로 생성. 예: `~/.bashrc.bak-20261121-072207-status`. |
-
-자동 실행 스크립트의 상태 마커는 표준출력으로 `existing <pid>` 또는 `started`를 내보낸다. `.bashrc` 블록은 이를 `Orca: 기존 서버 사용 (pid ...)` 또는 `Orca: 서버를 새로 시작했습니다`로 바꿔 출력한다.
-
-## 도구 버전
-
-| 도구 | 버전 | 확인 명령 |
-| --- | --- | --- |
-| mise | `2026.11.10` | `~/.local/bin/mise --version` |
-| uv | `0.13.9` | `uv --version` |
-| Python | `3.13.18` | `uv run python --version` |
-| zensical | `0.1.3` | `uv run zensical --version` |
-| prek | `0.5.11` | `uv run prek --version` |
-| gh | `2.105.0` | `gh --version` |
-| opencode | `2.3.2` | `~/.opencode/bin/opencode --version` |
-| htop | `3.4.1` (apt 후보 `3.4.1-5build2`) | `htop --version` |
-| orca-ide | `1.4.267` | `/opt/orca-server/bin/orca-ide --version` |
-
-이 시스템은 UserLAnd 위 Ubuntu 26.04.1 LTS arm64다. gh는 apt가 아니라 `gh_2.105.0_linux_arm64.tar.gz` 릴리즈를 `curl`로 받아 설치한다.
-
-## 현재 서버 프로세스
-
-| 항목 | 값 |
+| 경로 | 내용 |
 | --- | --- |
-| serve 프로세스 | `/opt/orca-server/bin/orca-ide serve --refuse-public --pairing-address 127.0.0.1` (`--bind` 없음) |
-| orcad 바인드 | 필요할 때 `0.0.0.0`으로 확장 |
-| 광고 주소 | `127.0.0.1` |
-| 공인 요청 | `--refuse-public`로 거부 |
-| 모바일 offer | `available: true`, `scope: mobile`, `endpoint: ws://127.0.0.1:6768`, `connectionMode: local-only` |
+| `~/.local/share/orca-server` | 활성 배포본. `VERSION`에 릴리즈 정보가 있습니다. |
+| `~/.local/share/orca-server.previous` | 직전 프로그램과 실행 스크립트 |
+| `~/.local/share/orca-server/termux/` | 실행기, shim, 서비스 스크립트, 관리 표식 `managed` |
+| `~/.local/share/orca-server/orcad/.runtime-node` | 번들 Node 디렉터리 이름의 해시 부분 |
+| `~/.local/share/orca-server/orcad/.version` | ELF 변경 후 계산한 런타임 식별자 |
+| `$PREFIX/bin/orca-ide-termux`, `orca-serve`, `orca-pair` | 활성 설치 아래 실행 파일로 향하는 링크 |
+| `~/.config/orca/` | 프로필, 인증과 기기 연결 정보, 주소 설정 |
+| `~/.config/orca/cli/bin/` | Orca가 생성하는 `orca`와 `orca-ide` |
+| `$PREFIX/var/service/orca/` | runit의 `run`, `log/run`, 비활성 때의 `down` |
+| `$PREFIX/var/log/sv/orca/current` | 서비스 표준 출력과 오류. 연결 정보 포함 가능 |
+| `~/.config/orca/logs/` | `daemon.log`, `orcad.trace.ndjson` |
+| `~/.termux/boot/20-orca-services` | 선택 설치하는 부팅 스크립트 |
+| `$PREFIX/glibc/lib/ld-linux-aarch64.so.1` | glibc 동적 로더 |
+| `.uv-cache/termux/`, `site/` | 문서용 CPython 3.13.18 환경과 Zensical 0.1.3 출력 |
+
+## 기존 수동 설치와 저장소 설치
+
+| 항목 | 조사한 기기 | 저장소에서 신규 설치 |
+| --- | --- | --- |
+| 배포 | 기기 전용 `orca-upgrade`가 최신판 다운로드와 서비스 재시작 처리 | 지정 태그를 내려받고 중지 상태에서 교체 |
+| 실행 | `orca-ide-termux`와 홈의 `termux-shim.js` 사용 | 활성 릴리즈와 함께 실행기 및 shim 교체 |
+| CLI 복구 | 두 shebang은 수동 수정. 업그레이드 생성 코드의 감시 기능은 운영 서비스에 미적용 | 설치 시 경로 갱신과 serve 중 파일 감시 포함 |
+| 서비스 | runit `orca`가 `orca-serve` 실행. 주소 환경 변수, Wi-Fi 대기, 루프백 순 | 주소 파일과 `--refuse-public` 추가 |
+| 페어링 | `orca-pair`가 서비스 로그에서 URL을 읽고 PNG 또는 텍스트 QR 표시 | CLI로 QR과 링크 직접 요청. PNG·재시작 옵션 없음 |
+
+## 확인한 범위
+
+실기기에서 기존 서비스의 실행과 ready 상태를 확인했습니다. 분리한 홈에서 공식 1.4.326 배포본 다운로드와 체크섬 검사, 로더 변경, 식별자 재계산, CLI 버전과 중지 상태 출력을 확인했습니다. 같은 버전으로 교체한 뒤 롤백했을 때 주소 파일이 유지됐습니다.
+
+임시 runit 환경에서는 모의 서버로 시작·중지와 로그 기록을 확인했습니다. CLI 재생성 감시와 주소 선택도 분리해서 시험했습니다. 새 기기의 전체 설치, 다른 버전으로 실제 업그레이드, 실제 재부팅 및 새 모바일 연결은 검증하지 않았습니다.

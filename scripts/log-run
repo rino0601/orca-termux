@@ -1,0 +1,6 @@
+#!/data/data/com.termux/files/usr/bin/sh
+set -eu
+umask 077
+dir="$PREFIX/var/log/sv/orca"
+mkdir -p "$dir"
+exec svlogd -tt "$dir"

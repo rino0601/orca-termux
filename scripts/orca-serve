@@ -1,0 +1,17 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+umask 077
+address=${ORCA_PAIRING_ADDRESS:-}
+file="$HOME/.config/orca/pairing-address"
+if [[ -z $address && -s $file ]]; then address=$(cat "$file"); fi
+if [[ -z $address ]] && command -v termux-wifi-connectioninfo >/dev/null; then
+    for ((i=0; i<30; i++)); do
+        address=$(timeout 2 termux-wifi-connectioninfo 2>/dev/null |
+            sed -nE 's/.*"ip"[[:space:]]*:[[:space:]]*"([0-9.]+)".*/\1/p') || address=
+        [[ -z $address || $address == 0.0.0.0 ]] || break
+        address=
+        sleep 1
+    done
+fi
+exec "$PREFIX/bin/orca-ide-termux" serve --refuse-public --mobile-pairing \
+    --pairing-address "${address:-127.0.0.1}"

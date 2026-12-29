@@ -1,49 +1,38 @@
-# CLI와 serve 플래그 레퍼런스
+# 명령과 옵션
 
-이 문서는 Orca 서버 관련 명령 경로, `serve` 플래그, 환경 변수의 값을 기술한다.
+기준 버전은 Linux ARM64 서버 1.4.326입니다. 설치와 교체 명령은 저장소 루트에서 실행합니다.
 
-## CLI 경로
+## 저장소 명령
 
-| 이름 | 경로 | 용도 | 예시 |
-| --- | --- | --- | --- |
-| `orca` | `~/.config/orca/cli/bin/orca` | `status`/`pair` 전용. `ELECTRON_RUN_AS_NODE`를 해제한다. | `orca status --json` |
-| `orca-ide` (PATH 래퍼) | `~/.config/orca/cli/bin/orca-ide` | `orca`와 같은 래퍼. `serve`에 쓰면 exit 1. | `orca-ide serve` → exit 1 |
-| `orca-ide` (serve 런처) | `/opt/orca-server/bin/orca-ide` | `serve` 런처. `ELECTRON_RUN_AS_NODE=1`을 설정한다. 절대경로로 호출한다. | `/opt/orca-server/bin/orca-ide serve --refuse-public --pairing-address 127.0.0.1` |
+| 명령 | 동작 |
+| --- | --- |
+| `bash scripts/install install 1.4.326` | 새 프로필과 비활성 runit 서비스를 만듭니다. |
+| `bash scripts/install upgrade 1.4.326` | 지정 버전으로 교체합니다. 예시 버전은 고정값입니다. |
+| `bash scripts/install rollback` | 현재 프로그램과 직전 백업을 맞바꿉니다. |
+| `orca-ide-termux --version` | 활성 설치의 버전을 표시합니다. |
+| `orca-ide-termux status --json` | `result.app.running`, `result.runtime.state`, `result.runtime.reachable` 등을 반환합니다. |
+| `orca-serve` | runit에서 호출하는 포그라운드 서버입니다. |
+| `orca-pair [--rotate] [주소]` | 모바일 QR과 링크를 요청합니다. 주소를 생략하면 Orca가 자동 선택합니다. |
+| `orca-ide-termux pair devices` | 연결한 기기를 열거합니다. |
+| `orca-ide-termux pair revoke ID` | 지정한 기기의 권한을 해제합니다. |
 
-`~/.config/orca/cli/bin`이 PATH 앞에 있으므로 `serve`에는 절대경로가 필요하다.
+`upgrade`와 `rollback`은 관리 표식, `down` 파일, runit의 중지 상태를 확인합니다. 세 설치 명령 모두 서비스를 자동으로 시작하지 않습니다.
 
-## serve 플래그
+## 서비스와 네트워크
 
-현재 서버 실행 명령: `/opt/orca-server/bin/orca-ide serve --refuse-public --pairing-address 127.0.0.1`
+| 항목 | 의미 |
+| --- | --- |
+| `sv status orca` | 실행 PID와 지속 시간, 로그 수집기 상태 |
+| `sv up orca`, `sv down orca`, `sv restart orca` | 현재 감독 세션의 시작, 중지, 재시작 |
+| `sv-enable orca`, `sv-disable orca` | 중지 표시를 지우고 시작하거나 표시를 만들고 중지 |
+| `serve --mobile-pairing` | 시작할 때 모바일용 페어링 제공 |
+| `serve --pairing-address HOST` | 앱에 전달할 주소 |
+| `serve --bind IP` | 수신 인터페이스 고정. 저장소 실행기는 생략 |
+| `serve --refuse-public` | 공인 출발지 차단. 저장소 실행기가 명시 |
+| `serve --port N` | 고정 포트. 생략 시 6768부터 탐색 |
+| `pair --mobile --address HOST` | 실행 중인 서버에 모바일 연결 정보 요청 |
+| `pair --rotate`, `pair --json` | 미사용 링크 교체, JSON 출력 |
 
-| 이름 | 기본값 | 설명 | 예시 |
-| --- | --- | --- | --- |
-| `--refuse-public` | 없음(플래그) | 공인 IP 요청을 강제 거부한다. localhost/LAN/Tailscale은 허용한다. | `--refuse-public` |
-| `--allow-public` | 없음(플래그) | 공인 요청을 허용한다. `--refuse-public`과 반대 방향. | `--allow-public` |
-| `--pairing-address` | 없음 | 페어링에 광고할 주소. 현재 값은 `127.0.0.1`. | `--pairing-address 127.0.0.1` |
-| `--port` | `6768` | 바인드 포트. 6768이 점유되면 다른 포트로 이동한다. 명시하면 고정되고 점유 시 오류로 끝난다. | `--port 6768` |
-| `--bind` | 없음(생략) | 바인드 호스트. 이 설정에서는 생략한다. 특정 IP로 고정하면 orcad의 widened bind가 거부된다. | 사용하지 않음 |
-| `--mobile-pairing` | 없음(플래그) | 모바일 페어링을 serve 단계에서 처리한다. 이 환경에서는 bind와 양립 불가. | 사용하지 않음 |
+`orca-serve`는 자신의 환경 변수 `ORCA_PAIRING_ADDRESS`, 비어 있지 않은 `~/.config/orca/pairing-address`, Termux:API의 Wi-Fi IPv4, `127.0.0.1` 순으로 주소를 고릅니다. API 명령이 있으면 최대 30회 시도하며 회당 제한은 2초, 실패 후 대기는 1초입니다. 로그인 셸의 변수 변경은 기존 runit 프로세스에 전달되지 않습니다. `orca-pair`는 이 파일을 읽지 않습니다.
 
-`--bind`를 지정한 값이 `0.0.0.0`이 아니면 orcad의 `pinnedBindHost`가 고정되어 widen이 거부되고 모바일 페어링이 `network_exposure_failed`가 된다. 현재 orcad 프로세스는 필요할 때 `0.0.0.0`으로 넓힌다.
-
-## pair 플래그
-
-| 이름 | 기본값 | 설명 | 예시 |
-| --- | --- | --- | --- |
-| `--mobile` | 없음(플래그) | 모바일 범위의 offer를 만든다. | `orca pair --mobile --address 127.0.0.1` |
-| `--address` | 없음 | offer의 endpoint 주소. | `--address 127.0.0.1` |
-| `--rotate` | 없음(플래그) | 같은 offer 재사용을 중단하고 새 offer를 만든다. | `orca pair --mobile --address 127.0.0.1 --rotate` |
-| `--json` | 없음(플래그) | `pairingUrl`, `available`, `scope`, `endpoint`, `qr` 등을 JSON으로 출력한다. | `orca pair --mobile --address 127.0.0.1 --json` |
-
-`pairingUrl`은 `available: true`, `scope: mobile`, `endpoint: ws://127.0.0.1:6768`로 발급된다. 정적 링크는 없고 서버 시작마다 갱신된다.
-
-## 환경 변수와 조건
-
-| 이름 | 값 | 설명 | 예시 |
-| --- | --- | --- | --- |
-| `ELECTRON_RUN_AS_NODE` | 래퍼에서 해제, serve 런처에서 `1` | 앱 컨텍스트 검사(LU())에 영향을 준다. | `unset ELECTRON_RUN_AS_NODE` |
-| `ORCA_APP_EXECUTABLE` | 앱 자체 터미널에서 설정 | 설정된 곳에서는 `orca serve`도 동작한다. | Orca 앱 터미널 |
-| `ORCA_USER_DATA_PATH` | `/home/userland/.config/orca` | CLI가 읽는 데이터 경로. 래퍼가 내보낸다. | `export ORCA_USER_DATA_PATH='...'` |
-| `NODE_OPTIONS` | 래퍼에서 해제 | 래퍼가 `serve`와 `status`/`pair`를 분리할 때 정리한다. | `unset NODE_OPTIONS` |
-| `NODE_REPL_EXTERNAL_MODULE` | 래퍼에서 해제 | 위와 같다. | `unset NODE_REPL_EXTERNAL_MODULE` |
+전체 옵션은 `orca-ide-termux serve --help`와 `orca-ide-termux pair --help`에서 확인할 수 있습니다.

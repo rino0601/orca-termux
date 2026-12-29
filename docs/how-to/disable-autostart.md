@@ -1,40 +1,27 @@
-# 자동 실행 끄기·되돌리기
+# 자동 시작 끄기
 
-새 터미널에서 서버가 저절로 뜨지 않게 자동 실행을 끄고 `.bashrc`를 백업 상태로 되돌린다.
+서버를 중지하면 연결이 끊어집니다. 작업을 저장하고 기기의 Termux에서 실행합니다.
 
-전제 조건: 설치 때 만든 타임스탬프 백업(예: `~/.bashrc.bak-20261121-072207-status`)이 있다.
-
-## 1. 복원할 백업 고르기
+## Orca만 계속 꺼 두기
 
 ```sh
-ls -1 ~/.bashrc.bak-*
+. "$PREFIX/etc/profile.d/start-services.sh"
+sv-disable orca
+sv status orca
+test -f "$SVDIR/orca/down"
 ```
 
-예상 결과: 타임스탬프가 붙은 백업 파일 목록. 자동 실행을 넣기 직전의 것을 고른다.
+`down: orca:`와 중지 표시 파일을 확인합니다. 설정과 페어링 기록은 남습니다. 다시 시작하려면 `sv-enable orca`를 사용합니다. 잠시만 멈출 때는 `sv down orca`와 `sv up orca`를 씁니다.
 
-## 2. `.bashrc` 원복
+## 부팅 시 서비스 관리자 시작도 끄기
+
+다른 Termux 서비스에도 영향을 줍니다. 이 저장소에서 복사한 파일만 부팅 디렉터리 밖으로 옮깁니다.
 
 ```sh
-cp ~/.bashrc.bak-20261121-072207-status ~/.bashrc
+boot="$HOME/.termux/boot/20-orca-services"
+cmp "$HOME/orca-termux/scripts/boot" "$boot" &&
+    mv -n "$boot" "$HOME/.termux/20-orca-services.disabled"
+test ! -e "$boot"
 ```
 
-예상 결과: 화면 출력 없이 끝난다. 파일 이름은 1단계에서 고른 것으로 바꾼다.
-
-## 3. 마커 블록이 사라졌는지 확인
-
-```sh
-grep -c 'orca-server-autostart' ~/.bashrc || true
-```
-
-예상 결과: `0`.
-
-## 성공 확인
-
-새 터미널을 연다. `Orca: ...` 줄과 `orca://` 링크가 출력되지 않으면 자동 실행이 꺼진 것이다.
-
-```sh
-grep -c 'orca-server-autostart' ~/.bashrc || true
-orca status --json | grep -E '"running"|"pid"'
-```
-
-이미 떠 있는 서버는 그대로다. 이 절차는 서버를 죽이지 않는다. 중복 실행을 막는 방식은 [flock 락과 idempotent 자동 실행](../explanation/flock-autostart.md)에 있다.
+파일이 다르거나 대상이 이미 있으면 내용을 먼저 확인합니다. 부팅 파일 이동만으로 현재 실행 중인 서비스는 중지되지 않습니다.

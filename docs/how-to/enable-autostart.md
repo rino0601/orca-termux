@@ -1,47 +1,31 @@
-# 자동 실행 다시 켜기
+# 터미널과 재부팅 후 자동 시작 켜기
 
-꺼져 있던 터미널 자동 실행을 다시 켜서 새 대화형 세션에서 서버가 저절로 뜨게 한다.
-
-전제 조건: `~/.config/orca/autostart-orca-serve.sh`와 `~/.config/orca/cli/bin/orca`가 이미 설치되어 있다(처음 설치는 [튜토리얼](../tutorials/userland-orca-server.md)).
-
-## 1. 마커 블록 확인
+[첫 설치](../tutorials/termux-orca-server.md)를 마친 기기에서 진행합니다. 먼저 Termux 세션이 열릴 때 서버가 시작되도록 설정합니다.
 
 ```sh
-grep -c 'orca-server-autostart' ~/.bashrc
+. "$PREFIX/etc/profile.d/start-services.sh"
+sv-enable orca
+sv status orca
 ```
 
-예상 결과: `2`(시작 마커와 끝 마커). `0`이면 2단계로 간다.
+`run: orca:`가 표시됩니다. 이미 실행 중이면 서버를 새로 띄우지 않습니다.
 
-## 2. 블록이 없으면 다시 추가
+## Android 부팅 시 서비스 관리자 시작
 
-백업에서 복원하거나, 백업이 없으면 튜토리얼의 [10.3단계](../tutorials/userland-orca-server.md) 블록을 `~/.bashrc` 끝에 다시 붙여넣는다.
+Termux와 동일한 배포처의 [Termux:Boot](https://github.com/termux/termux-boot)를 설치하고 아이콘을 한 번 눌러 초기화합니다. Android 설정에서 필요한 백그라운드 실행과 자동 시작을 허용합니다.
 
 ```sh
-ls -1 ~/.bashrc.bak-* | tail -1
+cd "$HOME/orca-termux"
+mkdir -p "$HOME/.termux/boot"
+boot="$HOME/.termux/boot/20-orca-services"
+cp -n scripts/boot "$boot"
+cmp scripts/boot "$boot" && chmod 700 "$boot"
 ```
 
-예상 결과: 타임스탬프가 붙은 백업 파일 경로(예: `~/.bashrc.bak-20261121-072207-status`).
+`cmp`가 차이를 표시하면 기존 파일을 검토하세요. 이 스크립트는 활성화된 모든 Termux 서비스를 시작합니다. 같은 역할의 부팅 파일이 이미 있다면 하나만 유지하세요.
 
-## 3. 스크립트 실행 권한 확인
+## 확인
 
-```sh
-chmod 700 ~/.config/orca/autostart-orca-serve.sh
-ls -l ~/.config/orca/autostart-orca-serve.sh
-```
+다음 실제 재부팅 때 잠금을 풀고 **Termux를 열기 전에** Orca 앱에서 재연결합니다. 이후 Termux에서 `sv status orca`와 `orca-ide-termux status --json`으로 가동 시간과 ready 상태를 확인합니다. 먼저 Termux를 열면 셸의 시작 동작이 결과에 섞입니다. 이 저장소의 격리 시험에는 기기 재부팅이 포함되지 않았습니다.
 
-예상 결과: `-rwx------`.
-
-## 4. 새 터미널에서 확인
-
-새 터미널을 연다.
-
-```sh
-orca status --json | grep -E '"running"|"pid"'
-tail -n 1 ~/.config/orca/logs/orca-autostart.log
-```
-
-예상 결과: 터미널에 `Orca: 서버를 새로 시작했습니다` 또는 `Orca: 기존 서버 사용 (pid ...)`, 로그 경로 줄, `orca://` 링크 한 줄이 출력되고 `"running": true`가 나온다.
-
-## 성공 확인
-
-마커 블록이 `2`줄 있고 새 대화형 세션에서 위 출력이 나오면 자동 실행이 켜진 것이다. 동작 원리는 [flock 락과 idempotent 자동 실행](../explanation/flock-autostart.md)에 있다.
+[자동 시작 끄기](disable-autostart.md) · [서비스 수명](../explanation/runit.md)

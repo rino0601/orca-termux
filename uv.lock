@@ -165,7 +165,7 @@ wheels = [
 ]
 
 [[package]]
-name = "orca-userland"
+name = "orca-termux"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
