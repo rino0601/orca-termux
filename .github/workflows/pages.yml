@@ -1,0 +1,60 @@
+name: Publish docs and Termux APT
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: apt-signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Prepare tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tool"
+          "$RUNNER_TEMP/tool/bin/pip" install 'uv==0.13.9'
+          echo "$RUNNER_TEMP/tool/bin" >> "$GITHUB_PATH"
+      - name: Build documentation and package
+        run: |
+          uv run --frozen --no-dev --python 3.13 zensical build
+          ./mise/tasks/package
+          . ./packaging/release
+          python3 packaging/index.py "dist/orca_${VERSION}-${REVISION}_aarch64.deb"
+          install -Dm644 keys/orca.gpg site/keys/orca.gpg
+          touch site/.nojekyll
+      - name: Sign and verify APT metadata
+        env:
+          SIGNING_KEY: ${{ secrets.ORCA_APT_KEY }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$(mktemp -d)"
+          trap 'gpgconf --kill gpg-agent; rm -r -- "$GNUPGHOME"' EXIT
+          printf '%s' "$SIGNING_KEY" | gpg --batch --import
+          unset SIGNING_KEY
+          ./mise/tasks/sign
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5

@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eu
+if [ "${1:-}" != isolated ]; then
+    exec env -i HOME="$HOME" PREFIX="$PREFIX" TMPDIR="$TMPDIR" PATH="$PREFIX/bin:/system/bin" /bin/sh "$0" isolated
+fi
+. ./packaging/release
+deb="dist/orca_${VERSION}-${REVISION}_aarch64.deb"
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+dpkg-deb -R "$deb" "$tmp"
+real=$PREFIX
+export HOME="$tmp/home" PREFIX="$tmp/data/data/com.termux/files/usr"
+mkdir -p "$HOME" "$PREFIX/bin"
+ln -s "$real/glibc" "$PREFIX/glibc"
+export PATH="$PREFIX/bin:$real/bin:/system/bin"
+export SVDIR="$PREFIX/var/service"
+unset ORCA_USER_DATA_PATH NODE_OPTIONS LD_PRELOAD LD_LIBRARY_PATH
+cd "$tmp"
+printf '#!/bin/sh\necho "down: mock"\n' > "$PREFIX/bin/sv"
+chmod +x "$PREFIX/bin/sv"
+mkdir -p "$HOME/.config/orca"
+if bash DEBIAN/preinst install; then exit 1; fi
+rmdir "$HOME/.config/orca"
+bash DEBIAN/preinst install
+bash DEBIAN/postinst configure
+test "$(orca-ide-termux --version)" = "$VERSION"
+echo retained > "$HOME/.config/orca/test-setting"
+bash DEBIAN/preinst upgrade
+lib="$PREFIX/lib/orca-termux"
+cp "$lib/release" release
+sed -i 's/^SHA256=.*/SHA256=0000000000000000000000000000000000000000000000000000000000000000/' "$lib/release"
+if bash DEBIAN/postinst configure; then exit 1; fi
+test "$(orca-ide-termux --version)" = "$VERSION"
+cp release "$lib/release"
+bash DEBIAN/postinst configure
+test -f "$HOME/.local/share/orca-server.previous/termux/deb"
+bash DEBIAN/prerm remove
+test ! -e "$HOME/.local/share/orca-server"
+test ! -L "$PREFIX/bin/orca-serve"
+test ! -e "$SVDIR/orca"
+grep -qx retained "$HOME/.config/orca/test-setting"
+bash DEBIAN/preinst install
+echo 'Package lifecycle OK'

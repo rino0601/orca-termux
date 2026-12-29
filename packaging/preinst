@@ -1,0 +1,18 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -eu
+case "$1" in install|upgrade) ;; *) exit 0;; esac
+prefix=${PREFIX:-/data/data/com.termux/files/usr}
+dest="$HOME/.local/share/orca-server"
+svc="$prefix/var/service/orca"
+if [[ -f $dest/termux/deb && ! -L $dest && ! -L $svc ]]; then
+    [[ -f $svc/down && $(sv status "$svc") == down:* ]] || {
+        echo '먼저 sv-disable orca로 중지하세요.' >&2; exit 1
+    }
+    exit 0
+fi
+for path in "$dest" "$svc" "$prefix/bin/"{orca-serve,orca-pair,orca-ide-termux} "$HOME/.config/orca"; do
+    [[ $path == "$HOME/.config/orca" && -f $path/.deb-profile ]] && continue
+    if [[ -e $path || -L $path ]]; then
+        echo "기존 경로를 보존합니다: $path" >&2; exit 1
+    fi
+done

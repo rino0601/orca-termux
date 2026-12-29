@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+. ./packaging/release
+mise run build
+mise run package
+python=python3
+if [ "$(uname -o 2>/dev/null || :)" = Android ]; then
+    python=.uv-cache/termux/venv/bin/python
+fi
+"$python" packaging/index.py "dist/orca_${VERSION}-${REVISION}_aarch64.deb"
+install -Dm644 keys/orca.gpg site/keys/orca.gpg
+touch site/.nojekyll

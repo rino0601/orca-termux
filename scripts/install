@@ -3,6 +3,7 @@
 set -euo pipefail
 umask 077
 unset LD_PRELOAD LD_LIBRARY_PATH NODE_OPTIONS
+unset ORCA_TERMUX_NODE_WRAPPER ORCA_APP_EXECUTABLE ORCA_SERVE_RUNTIME ORCA_USER_DATA_PATH
 die() { echo "$*" >&2; exit 1; }
 src=$(cd "$(dirname "$0")" && pwd)
 base="$HOME/.local/share"
@@ -12,6 +13,7 @@ glibc="$PREFIX/glibc"
 patch="$glibc/bin/patchelf"
 loader="$glibc/lib/ld-linux-aarch64.so.1"
 commands=(orca-ide-termux orca-serve orca-pair)
+pin=${3:-}
 mode=${1:-}
 version=${2:-}
 [[ $(uname -m) == aarch64 && $(uname -o) == Android ]] || die 'Android ARM64 전용입니다.'
@@ -29,11 +31,23 @@ case "$mode" in
     install)
         absent "$dest"
         absent "$service"
-        absent "$HOME/.config/orca"
+        if [[ -z $pin || ! -f $HOME/.config/orca/.deb-profile ]]; then
+            absent "$HOME/.config/orca"
+        fi
         for name in "${commands[@]}"; do absent "$PREFIX/bin/$name"; done
         ;;
     upgrade|rollback)
         [[ -f $dest/termux/managed ]] || die '이 저장소에서 설치한 서버만 교체합니다.'
+        if [[ -f $dest/termux/deb ]]; then
+            [[ -n $pin && ! -L $dest && ! -L $service ]] || die 'pkg로 관리하는 설치입니다.'
+            for name in "${commands[@]}"; do
+                [[ $(readlink "$PREFIX/bin/$name") == "$dest/termux/$name" ]] || die "변경된 실행기: $name"
+            done
+            [[ $(readlink "$service/run") == "$dest/termux/run" &&
+               $(readlink "$service/log/run") == "$dest/termux/log-run" ]] || die '변경된 서비스입니다.'
+        elif [[ -n $pin ]]; then
+            die '수동 설치를 보존합니다.'
+        fi
         offline
         ;;
     *) die 'usage: bash scripts/install {install VERSION|upgrade VERSION|rollback}' ;;
@@ -46,16 +60,19 @@ if [[ $mode == rollback ]]; then
     [[ $# == 1 && -f $dest.previous/termux/managed ]] || die '이전 설치가 없습니다.'
     stage="$dest.previous"
 else
-    [[ $# == 2 && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die '버전 예시: 1.4.326'
+    [[ ( $# == 2 || ( $# == 3 && $pin =~ ^[a-f0-9]{64}$ ) ) && $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die '버전 예시: 1.4.326'
     url="https://github.com/stablyai/orca/releases/download/v$version"
     archive=orca-server-linux-arm64.tar.gz
     (
         cd "$work"
-        for file in "$archive" orca-server-sha256sums.txt; do
-            curl -fsSL --retry 2 --proto '=https' -o "$file" "$url/$file"
-        done
-        grep -E '^[[:xdigit:]]{64}  orca-server-linux-arm64\.tar\.gz$' orca-server-sha256sums.txt |
-            sha256sum -c -
+        curl -fsSL --retry 2 --proto '=https' -o "$archive" "$url/$archive"
+        if [[ -n $pin ]]; then
+            printf '%s  %s\n' "$pin" "$archive" | sha256sum -c -
+        else
+            curl -fsSL --retry 2 --proto '=https' "$url/orca-server-sha256sums.txt" |
+                grep -E '^[[:xdigit:]]{64}  orca-server-linux-arm64\.tar\.gz$' |
+                sha256sum -c -
+        fi
         mkdir "$stage"
         tar -xzf "$archive" --strip-components=1 -C "$stage"
     )
@@ -82,10 +99,15 @@ else
     [[ -n $artifact && $artifact != *$'\n'* ]] || die 'artifactVersion 확인 실패'
     printf '%s\n' "$artifact" > "$stage/orcad/.version"
     touch "$stage/termux/managed"
+    if [[ -n $pin ]]; then touch "$stage/termux/deb"; fi
+    HOME="$work/home" ORCA_USER_DATA_PATH="$work/home/profile" \
+        NODE_OPTIONS="--require $stage/termux/termux-shim.js" \
+        "$node" "$stage/orcad/out/cli/index.js" --version | grep -Fx "$version"
 fi
 
 if [[ $mode == install ]]; then
     mkdir -p "$HOME/.config/orca" "$PREFIX/var/service" "$work/service/log"
+    if [[ -n $pin ]]; then touch "$HOME/.config/orca/.deb-profile"; fi
     touch "$work/service/down"
     mv -T "$stage" "$dest"
     for name in "${commands[@]}"; do ln -s "$dest/termux/$name" "$PREFIX/bin/$name"; done

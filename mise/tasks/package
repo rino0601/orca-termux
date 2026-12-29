@@ -1,0 +1,27 @@
+#!/bin/sh
+set -eu
+. ./packaging/release
+export SOURCE_DATE_EPOCH=1767225600
+umask 022
+mkdir -p dist
+root=$(mktemp -d)
+chmod 755 "$root"
+trap 'rm -r -- "$root"' EXIT
+lib="$root/data/data/com.termux/files/usr/lib/orca-termux"
+mkdir -p "$lib" "$root/DEBIAN"
+install -m 755 packaging/preinst packaging/postinst packaging/prerm "$root/DEBIAN/"
+install -m 644 packaging/release scripts/install scripts/orca-* scripts/termux-shim.js scripts/run scripts/log-run scripts/boot "$lib/"
+cat > "$root/DEBIAN/control" <<CONTROL
+Package: orca
+Version: $VERSION-$REVISION
+Architecture: aarch64
+Maintainer: Orca Termux <apt@rino0601.github.io>
+Section: utils
+Priority: optional
+Depends: bash, coreutils, curl, ca-certificates, tar, gzip, grep, sed, util-linux, termux-services, glibc, gcc-libs-glibc, patchelf-glibc, ca-certificates-glibc
+Homepage: https://github.com/rino0601/orca-termux
+Description: Community installer for Orca headless server on Termux
+ Downloads the pinned upstream ARM64 release on the device.
+CONTROL
+find "$root" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
+dpkg-deb --root-owner-group -Zxz --threads-max=1 -b "$root" "dist/orca_${VERSION}-${REVISION}_aarch64.deb"

@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+key=31903C49963763BD311BDB0BEF44C25C1F8981AA
+pub="$PWD/site/keys/orca.gpg"
+cd site/apt/dists/stable
+for mode in clearsign detach-sign; do
+    case "$mode" in clearsign) name=InRelease;; *) name=Release.gpg;; esac
+    gpg --batch --yes --digest-algo SHA256 --local-user "$key" --armor --output "$name" --"$mode" Release
+done
+gpgv --keyring "$pub" InRelease
+gpgv --keyring "$pub" Release.gpg Release

@@ -1,0 +1,30 @@
+#!/bin/sh
+set -eu
+. ./packaging/release
+base=${ORCA_PAGES_URL:-https://rino0601.github.io/orca-termux}
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+fetch() { curl -fsSL --retry 3 --max-time 60 "$base/$1" -o "$tmp/$2"; }
+fetch '' home
+grep -q 'Orca on Termux' "$tmp/home"
+fetch keys/orca.gpg key.gpg
+cmp keys/orca.gpg "$tmp/key.gpg"
+cd "$tmp"
+for f in InRelease Release Release.gpg; do fetch "apt/dists/stable/$f" "$f"; done
+gpgv --keyring "$tmp/key.gpg" --output signed InRelease
+gpgv --keyring "$tmp/key.gpg" Release.gpg Release
+cmp signed Release
+mkdir -p main/binary-aarch64
+for f in main/binary-aarch64/Packages main/binary-aarch64/Packages.gz; do
+    fetch "apt/dists/stable/$f" "$f"
+    awk -v f="$f" '$3 == f {print $1 "  " f}' Release | sha256sum -c -
+done
+index=main/binary-aarch64/Packages
+gzip -dc "$index.gz" | cmp - "$index"
+deb="pool/main/o/orca/orca_${VERSION}-${REVISION}_aarch64.deb"
+grep -Fx "Filename: $deb" "$index"
+fetch "apt/$deb" orca.deb
+awk '/^SHA256: / {print $2 "  orca.deb"}' "$index" | sha256sum -c -
+test "$(dpkg-deb -f orca.deb Version)" = "$VERSION-$REVISION"
+test "$(dpkg-deb -f orca.deb Architecture)" = aarch64
+dpkg-deb -c orca.deb
