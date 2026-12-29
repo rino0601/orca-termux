@@ -1,5 +1,30 @@
-#!/usr/bin/env bash
-set -euo pipefail
+#!/bin/sh
+set -eu
 
-# 문서 사이트를 빌드한다.
-uv run zensical build
+if [ -z "${PREFIX:-}" ] || [ "$(uname -o 2>/dev/null || :)" != Android ]; then
+    exec uv run zensical build
+fi
+
+# mise의 Linux용 uv는 Android의 Bionic을 인식하지 못한다.
+# Termux용 uv와 프로젝트 전용 glibc Python으로 잠긴 Linux wheel을 사용한다.
+uv="$PREFIX/bin/uv"
+loader="$PREFIX/glibc/lib/ld-linux-aarch64.so.1"
+patchelf="$PREFIX/glibc/bin/patchelf"
+for tool in "$uv" "$loader" "$patchelf"; do
+    if [ ! -x "$tool" ]; then
+        echo "Termux ARM64 문서 빌드에 필요한 실행 파일이 없습니다: $tool" >&2
+        exit 1
+    fi
+done
+
+unset LD_PRELOAD LD_LIBRARY_PATH
+runtime="$PWD/.uv-cache/termux"
+target=cpython-3.13.18-linux-aarch64-gnu
+python="$runtime/$target/bin/python3.13"
+"$uv" python install --no-bin --install-dir "$runtime" "$target"
+if [ "$("$patchelf" --print-interpreter "$python")" != "$loader" ]; then
+    "$patchelf" --set-interpreter "$loader" "$python"
+fi
+
+export UV_PROJECT_ENVIRONMENT="$runtime/venv"
+exec "$uv" run --frozen --no-dev --link-mode copy --python "$python" python -m zensical build
