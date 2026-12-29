@@ -53,6 +53,15 @@ orca-ide-termux status --json
 
 ready가 되면 `orca-pair 127.0.0.1`로 같은 기기에서 링크를 열고 [모바일 연결](get-mobile-pairing-link.md)을 확인합니다. 재부팅 자동 시작은 [부팅 설정](enable-autostart.md)을 따릅니다.
 
+## 이전 deb 보관
+
+성공적으로 설치한 직후 현재 버전이 공개 색인에 있을 때 실행합니다. 새 릴리즈가 배포되면 이전 버전은 색인에서 빠집니다. 이 파일은 설치 관리자만 담고 있어 오프라인 복구에는 사용할 수 없습니다.
+
+```sh
+mkdir -p "$HOME/orca-debs"
+( cd "$HOME/orca-debs" && apt download "orca=$(dpkg-query -W -f='${Version}' orca)" )
+```
+
 ## 업데이트와 실패 복구
 
 로컬 Termux에서 진행합니다. 원격 작업을 저장하고 [중지 및 백업](upgrade.md) 단계까지 수행합니다. 소스 설치기의 교체·롤백 명령은 사용하지 않습니다.
@@ -70,9 +79,11 @@ orca-ide-termux --version
 
 - 서비스가 실행 중이면 사전 검사가 중단됩니다. 서비스 관리자를 먼저 시작하고 `sv-disable orca` 후 다시 시도합니다.
 - 다운로드, 해시 또는 사전 실행 검사 실패 시 기존 설치는 유지됩니다. 네트워크와 공간을 확인한 뒤 `dpkg --configure orca`로 재시도합니다. 해시가 계속 다르면 설치를 멈추고 관리자에게 알립니다.
-- 교체 후 장애가 발생하면 서비스를 꺼 둡니다. 직전 프로그램은 `~/.local/share/orca-server.previous`에 있습니다. 이전에 인증한 deb를 보관했다면 `apt install --allow-downgrades ./orca_1.4.326-1_aarch64.deb`처럼 실제 백업 파일로 되돌립니다. 이때도 해당 버전 원본 다운로드가 필요합니다. 이전 설치본과 프로필은 복구가 끝날 때까지 보존하세요.
+- 교체 후 장애가 발생하면 서비스를 꺼 둡니다. 직전 프로그램은 `~/.local/share/orca-server.previous`에 있습니다. 이전에 인증한 deb를 보관했다면 `apt install --allow-downgrades "$HOME"/orca-debs/orca_1.4.326-1_aarch64.deb`처럼 실제 백업 파일로 되돌립니다. 이때도 해당 버전 원본 다운로드가 필요합니다. 이전 설치본과 프로필은 복구가 끝날 때까지 보존하세요.
 
 ## 제거
+
+[부팅 설정](disable-autostart.md)까지 해제하려면 패키지의 비교용 원본이 남아 있는 제거 전에 진행합니다.
 
 ```sh
 sv-disable orca

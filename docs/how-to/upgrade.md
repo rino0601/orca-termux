@@ -1,12 +1,10 @@
 # 설정을 보존하며 업그레이드하고 롤백하기
 
-패키지로 설치했다면 백업 뒤 [pkg 업데이트와 복구](apt.md)로 돌아갑니다.
-저장소의 설치기로 만든 서버에만 적용합니다. **기기의 Termux에서** 진행하세요. 서버를 중지하면 원격 터미널도 끊깁니다. 기존 수동 설치와 다른 버전으로의 실제 전환은 [검증 범위](../reference/paths-and-versions.md)를 확인하세요.
+1~2단계는 패키지와 소스 설치에 공통입니다. 3~4단계는 소스 설치 전용입니다. **기기의 Termux에서** 진행하세요. 서버를 중지하면 원격 터미널도 끊깁니다. 기존 수동 설치와 다른 버전으로의 실제 전환은 [검증 범위](../reference/paths-and-versions.md)를 확인하세요.
 
 ## 1. 버전과 상태 기록
 
 ```sh
-cd "$HOME/orca-termux"
 orca-ide-termux --version
 sv status orca
 ls -l "$PREFIX/var/service/orca/down" 2>/dev/null || echo 'down 표시 없음'
@@ -35,9 +33,12 @@ tar -C "$HOME/.config" -czf "$backup/profile.tgz" orca &&
 
 출력 경로를 기록합니다. 소켓 생략 안내 외에 오류가 있으면 진행하지 않습니다. 백업에는 인증 정보가 들어 있으므로 같은 기기의 개인 저장소에 보관합니다.
 
+패키지 사용자는 여기서 [pkg 업데이트와 복구](apt.md)로 돌아갑니다.
+
 ## 3. 교체와 확인
 
 ```sh
+cd "$HOME/orca-termux"
 read -r -p '대상 버전(v 제외): ' version
 bash scripts/install upgrade "$version"
 orca-ide-termux --version
@@ -58,6 +59,7 @@ ready 상태와 앱 재연결, 기존 프로젝트를 확인합니다. 원래 �
 ## 4. 새 버전에서만 문제가 날 때
 
 ```sh
+cd "$HOME/orca-termux"
 sv-disable orca
 sv status orca
 bash scripts/install rollback
