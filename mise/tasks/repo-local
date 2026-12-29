@@ -1,0 +1,48 @@
+#!/bin/sh
+set -eu
+umask 077
+mkdir -p build
+if [ "${1:-}" != locked ]; then exec flock -no build/.local-apt.lock "$0" locked; fi
+tmp=$(mktemp -d "$PWD/build/.apt.XXXXXXXX")
+trap 'rm -r -- "$tmp"' EXIT
+./mise/tasks/package --local "$tmp"
+python=python3
+if [ "$(uname -o 2>/dev/null || :)" = Android ]; then
+    python=.uv-cache/termux/venv/bin/python
+    if [ ! -x "$python" ]; then mise run build; fi
+fi
+"$python" packaging/index.py "$tmp"/*.deb "$tmp/apt"
+export GNUPGHOME="$HOME/.local/share/orca-termux-local-gpg"
+mkdir -p "$GNUPGHOME"
+chmod 700 "$GNUPGHOME"
+# Keep the local and public signing identities completely separate.
+if ! command -v gpg >/dev/null && [ -n "${PREFIX:-}" ] && [ -x "build/gpg$PREFIX/bin/gpg" ]; then
+    export PATH="$PWD/build/gpg$PREFIX/bin:$PATH"
+    export LD_LIBRARY_PATH="$PWD/build/gpg$PREFIX/lib"
+fi
+gpg-agent --daemon >/dev/null 2>&1 || :
+uid='Orca Termux Local Development'
+if ! gpg --batch --list-secret-keys "$uid" >/dev/null 2>&1; then
+    gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key "$uid" rsa3072 sign 2y
+fi
+key=$(gpg --batch --with-colons --list-secret-keys "$uid" | awk -F: '$1=="fpr"{print $10; exit}')
+test -n "$key"
+pub="$tmp/apt/orca-local.gpg"
+gpg --batch --export "$key" > "$pub"
+(
+    cd "$tmp/apt/dists/stable"
+    gpg --batch --local-user "$key" --digest-algo SHA256 --output InRelease --clearsign Release
+    gpg --batch --local-user "$key" --digest-algo SHA256 --armor --output Release.gpg --detach-sign Release
+    gpgv --keyring "$pub" InRelease
+    gpgv --keyring "$pub" Release.gpg Release
+)
+if [ -e build/apt ]; then
+    test -f build/apt/orca-local.gpg
+    mv -T build/apt "$tmp/old"
+fi
+if ! mv -T "$tmp/apt" build/apt; then
+    if [ -d "$tmp/old" ]; then mv -T "$tmp/old" build/apt; fi
+    exit 1
+fi
+echo "file://$PWD/build/apt   $key"
+grep '^Version:' build/apt/dists/stable/main/binary-aarch64/Packages

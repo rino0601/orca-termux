@@ -17,4 +17,4 @@ Android ARM64 기기 한 대를 Orca 서버로 쓰고, 같은 기기 또는 같�
 
 - **레퍼런스** — [명령과 옵션](reference/cli-and-serve.md) · [경로, 버전과 검증 범위](reference/paths-and-versions.md)
 - **설명** — [Bionic과 glibc](explanation/termux-glibc.md) · [실행기와 shim](explanation/serve-launcher.md) · [네트워크 노출](explanation/mobile-pairing-network.md) · [runit과 Android](explanation/runit.md)
-- **문서 기여** — [Diátaxis](explanation/diataxis.md) · [Git 훅의 실행 경로](explanation/hook-command.md) · [패키지 배포와 키 관리](how-to/publish.md)
+- **문서 기여** — [Diátaxis](explanation/diataxis.md) · [Git 훅의 실행 경로](explanation/hook-command.md) · [로컬 APT 시험](how-to/local-apt.md) · [패키지 배포와 키 관리](how-to/publish.md)

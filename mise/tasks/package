@@ -1,9 +1,15 @@
 #!/bin/sh
 set -eu
 . ./packaging/release
+version="$VERSION-$REVISION"
+output=dist
+if [ "${1:-}" = --local ]; then
+    version="$version~local.$(date -u +%Y%m%d%H%M%S)"
+    output=$2
+fi
 export SOURCE_DATE_EPOCH=1767225600
 umask 022
-mkdir -p dist
+mkdir -p "$output"
 root=$(mktemp -d)
 chmod 755 "$root"
 trap 'rm -r -- "$root"' EXIT
@@ -13,7 +19,7 @@ install -m 755 packaging/preinst packaging/postinst packaging/prerm "$root/DEBIA
 install -m 644 packaging/release scripts/install scripts/orca-* scripts/termux-shim.js scripts/run scripts/log-run scripts/boot "$lib/"
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: orca
-Version: $VERSION-$REVISION
+Version: $version
 Architecture: aarch64
 Maintainer: Orca Termux <apt@rino0601.github.io>
 Section: utils
@@ -24,4 +30,4 @@ Description: Community installer for Orca headless server on Termux
  Downloads the pinned upstream ARM64 release on the device.
 CONTROL
 find "$root" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
-dpkg-deb --root-owner-group -Zxz --threads-max=1 -b "$root" "dist/orca_${VERSION}-${REVISION}_aarch64.deb"
+dpkg-deb --root-owner-group -Zxz --threads-max=1 -b "$root" "$output/orca_${version}_aarch64.deb"

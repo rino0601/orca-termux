@@ -3,31 +3,71 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_run:
+    workflows: [Orca release published]
+    types: [completed]
 
 permissions: {}
 concurrency:
   group: pages
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+      (github.event.workflow_run.event == 'release' &&
+      github.event.workflow_run.conclusion == 'success'))
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.policy.outputs.mode }}
+      sha: ${{ steps.checkout.outputs.commit }}
+    steps:
+      - id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Build documentation
+        run: |
+          python3 -m venv "$RUNNER_TEMP/tool"
+          "$RUNNER_TEMP/tool/bin/pip" install 'uv==0.13.9'
+          "$RUNNER_TEMP/tool/bin/uv" run --frozen --no-dev --python 3.13 zensical build
+          touch site/.nojekyll
+      - name: Restore verified public APT
+        run: ./mise/tasks/verify-pages restore
+      - id: policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 packaging/test_policy.py
+          mode=$(python3 packaging/policy.py)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - if: steps.policy.outputs.mode == 'restore'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        with:
+          path: site
+
+  sign:
+    needs: build
+    if: github.event_name == 'workflow_run' && needs.build.outputs.mode == 'sign'
     environment: apt-signing
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ needs.build.outputs.sha }}
           persist-credentials: false
-      - name: Prepare tools
+      - name: Build published release from validated main commit
         run: |
           python3 -m venv "$RUNNER_TEMP/tool"
           "$RUNNER_TEMP/tool/bin/pip" install 'uv==0.13.9'
-          echo "$RUNNER_TEMP/tool/bin" >> "$GITHUB_PATH"
-      - name: Build documentation and package
-        run: |
-          uv run --frozen --no-dev --python 3.13 zensical build
+          "$RUNNER_TEMP/tool/bin/uv" run --frozen --no-dev --python 3.13 zensical build
           ./mise/tasks/package
           . ./packaging/release
           python3 packaging/index.py "dist/orca_${VERSION}-${REVISION}_aarch64.deb"
@@ -35,7 +75,7 @@ jobs:
           touch site/.nojekyll
       - name: Sign and verify APT metadata
         env:
-          SIGNING_KEY: ${{ secrets.ORCA_APT_KEY }}
+          SIGNING_KEY: ${{ secrets.ORCA_APT_RELEASE_KEY }}
         run: |
           set -euo pipefail
           export GNUPGHOME="$(mktemp -d)"
@@ -46,8 +86,13 @@ jobs:
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site
+
   deploy:
-    needs: build
+    needs: [build, sign]
+    if: >-
+      always() && !cancelled() && needs.build.result == 'success' &&
+      ((needs.build.outputs.mode == 'restore' && needs.sign.result == 'skipped') ||
+      (needs.build.outputs.mode == 'sign' && needs.sign.result == 'success'))
     runs-on: ubuntu-24.04
     permissions:
       pages: write

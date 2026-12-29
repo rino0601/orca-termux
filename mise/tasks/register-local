@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+etc="$PREFIX/etc/apt"
+src="$etc/sources.list.d/orca-local.list"
+pin="$etc/preferences.d/orca-local"
+key="$etc/keyrings/orca-local.gpg"
+repo="$PWD/build/apt"
+test -s "$repo/orca-local.gpg"
+case "$repo" in *[!a-zA-Z0-9_./-]*) echo 'Use a simple absolute project path' >&2; exit 1;; esac
+tmp=$(mktemp -d)
+trap 'rm -r "$tmp"' EXIT
+printf 'deb [arch=aarch64 signed-by=%s] file://%s stable main\n' "$key" "$repo" > "$tmp/list"
+printf 'Package: orca\nPin: release o=Orca-Termux-Local\nPin-Priority: -1\n' > "$tmp/pin"
+for f in "$etc/sources.list" "$etc"/sources.list.d/*.list "$etc"/sources.list.d/*.sources; do
+    if [ "$f" != "$src" ] && [ -f "$f" ] && grep -Fq "$repo" "$f"; then
+        echo "Already registered in $f" >&2; exit 1
+    fi
+done
+check() {
+    if [ -e "$2" ] || [ -L "$2" ]; then
+        test ! -L "$2" && cmp -s "$1" "$2" || { echo "Conflict: $2" >&2; exit 1; }
+    fi
+}
+check "$tmp/list" "$src"
+check "$tmp/pin" "$pin"
+check "$repo/orca-local.gpg" "$key"
+case "${1:-}" in
+    remove)
+        for f in "$src" "$pin" "$key"; do if [ -f "$f" ]; then unlink "$f"; fi; done ;;
+    '')
+        mkdir -p "$etc/keyrings"
+        install -m644 "$repo/orca-local.gpg" "$key"
+        install -m644 "$tmp/pin" "$pin"
+        install -m644 "$tmp/list" "$src" ;;
+    *) exit 2 ;;
+esac

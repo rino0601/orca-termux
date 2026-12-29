@@ -1,0 +1,12 @@
+name: Orca release published
+run-name: orca-release-${{ github.event.release.id }}
+on:
+  release:
+    types: [published]
+permissions: {}
+jobs:
+  notify:
+    if: github.event.release.prerelease == false
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo 'The main workflow will validate the release before signing.'

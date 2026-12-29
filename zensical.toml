@@ -10,6 +10,7 @@ nav = [
     ]},
     { "실전 가이드" = [
         { "pkg로 설치·갱신·제거" = "how-to/apt.md" },
+        { "로컬 APT 시험" = "how-to/local-apt.md" },
         { "패키지 배포와 키 관리" = "how-to/publish.md" },
         { "모바일 링크와 QR" = "how-to/get-mobile-pairing-link.md" },
         { "다른 기기 연결" = "how-to/network.md" },

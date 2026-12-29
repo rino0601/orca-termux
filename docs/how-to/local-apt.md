@@ -1,0 +1,51 @@
+# Termux에서 로컬 APT 시험하기
+
+Android ARM64 Termux의 개인 홈에 저장소를 둡니다. 로컬 개발판은 이 기기에서만 쓰며 [공개 APT](apt.md)와 키, 버전, 설치 우선순위가 다릅니다. 운영 서버가 있는 기기에서는 설치 시뮬레이션과 다운로드까지만 진행하세요.
+
+## 빌드와 최초 등록
+
+[문서 빌드 준비](run-setup.md)를 마치고 저장소 루트에서 실행합니다. 경로에 공백이 없어야 합니다.
+
+```sh
+pkg install gnupg dpkg util-linux coreutils
+mise run repo-local
+mise run register-local
+apt-get update
+apt-cache policy orca
+```
+
+첫 실행은 `~/.local/share/orca-termux-local-gpg`에 전용 개인키를 만들고 지문을 표시합니다. 이 디렉터리는 소유자 전용입니다. 개인키는 백업할 때도 저장소와 공유 저장소 밖에 두세요. Git이 무시하는 `build/apt`에는 설치 관리자 deb, 색인, 서명과 공개키만 생깁니다.
+
+등록 작업은 `$PREFIX/etc/apt` 아래 세 파일을 관리합니다.
+
+| 파일 | 용도 |
+| --- | --- |
+| `keyrings/orca-local.gpg` | 개발 전용 공개키 |
+| `sources.list.d/orca-local.list` | 프로젝트의 `file://` 절대경로와 이 키만 허용하는 `signed-by` |
+| `preferences.d/orca-local` | 출처 `Orca-Termux-Local`의 orca에 우선순위 -1 적용 |
+
+등록을 반복해도 항목은 하나입니다. 기존 내용이 다르다면 덮어쓰지 않고 멈춥니다. 공개 저장소가 없으면 기본 후보는 없고, 두 저장소가 있으면 공개판이 기본 후보입니다. 정책 표에서 개발 버전 바로 옆의 **-1**을 확인합니다. 아래 출처 줄의 1은 `NotAutomatic: yes`에 따른 저장소 기본값입니다.
+
+## 설치 없이 확인
+
+```sh
+version=$(sed -n 's/^Version: //p' build/apt/dists/stable/main/binary-aarch64/Packages)
+apt-get -s install "orca=$version"
+mkdir -p build/download
+( cd build/download && apt-get download "orca=$version" )
+cmp "build/download/orca_${version}_aarch64.deb" "build/apt/pool/main/o/orca/orca_${version}_aarch64.deb"
+```
+
+버전은 `1.4.326-1~local.날짜시각` 형식입니다. `cmp`가 출력 없이 성공하면 두 파일이 같습니다. 실제 설치는 별도 시험 기기에서만 [공개판 설치](apt.md)의 선행 패키지를 준비한 뒤 `apt-get install "orca=$version"`으로 진행합니다. 패키지 이름과 설치 경로는 공개판과 같아 동시에 설치할 수 없습니다.
+
+## 다시 만들거나 해제하기
+
+변경 후 `mise run repo-local`과 `apt-get update`를 다시 실행하고 버전을 새로 읽습니다. 한 번에 한 개발 버전만 유지합니다. 프로젝트를 옮기거나 빌드 결과를 지우기 **전에** 기존 위치에서 다음을 실행합니다.
+
+```sh
+mise run register-local -- remove
+apt-get update
+apt-cache policy orca
+```
+
+로컬 출처가 사라졌는지 확인합니다. 등록 해제는 설치된 프로그램이나 프로필, 개인키를 지우지 않습니다. 키를 새로 만들 때도 먼저 기존 등록을 해제하세요.

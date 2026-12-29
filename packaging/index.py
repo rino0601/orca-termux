@@ -8,7 +8,8 @@ from email.utils import formatdate
 from pathlib import Path
 
 deb = Path(sys.argv[1])
-root = Path("site/apt")
+local = len(sys.argv) == 3
+root = Path(sys.argv[2]) if local else Path("site/apt")
 suite = root / "dists/stable"
 binary = suite / "main/binary-aarch64"
 pool = root / "pool/main/o/orca"
@@ -28,7 +29,10 @@ data = (f"{fields}\nFilename: {target.relative_to(root)}\n"
 (binary / "Packages").write_bytes(data)
 (binary / "Packages.gz").write_bytes(gzip.compress(data, mtime=0))
 with (suite / "Release").open("w") as out:
-    out.write("Origin: Orca Termux\nLabel: Orca Termux\nSuite: stable\nCodename: stable\n")
+    origin = "Orca-Termux-Local" if local else "Orca Termux"
+    out.write(f"Origin: {origin}\nLabel: {origin}\nSuite: stable\nCodename: stable\n")
+    if local:
+        out.write("NotAutomatic: yes\n")
     out.write(f"Date: {formatdate(usegmt=True)}\nArchitectures: aarch64\nComponents: main\nSHA256:\n")
     for path in sorted(binary.glob("Packages*")):
         out.write(f" {digest(path)} {path.stat().st_size} {path.relative_to(suite)}\n")

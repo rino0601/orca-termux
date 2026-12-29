@@ -1,30 +1,28 @@
-# 패키지 릴리즈와 서명 키 관리
+# 공개 패키지 릴리즈와 서명 키 관리
 
-저장소 관리자가 GitHub Pages의 배포 방식을 GitHub Actions로 설정한 상태에서 진행합니다.
+GitHub Pages는 문서 루트와 `/apt/`, `/keys/`를 한 번에 배포합니다. 개발판은 [로컬 APT](local-apt.md)에서 시험합니다.
 
-## 릴리즈 준비
+## 문서 배포
 
-1. [공식 릴리즈](https://github.com/stablyai/orca/releases)의 대상 태그에서 Linux ARM64 원본과 체크섬을 각각 받고 SHA-256을 대조합니다. 원본은 저장소나 Pages에 올리지 않습니다.
-2. `packaging/release`의 VERSION과 SHA256을 함께 갱신합니다. 원본 버전이 바뀌면 REVISION을 1로, 같은 버전의 설치 스크립트·의존성이 바뀌면 이전 값보다 크게 설정합니다. 문서만 바뀌면 그대로 둡니다.
-3. ARM64 Termux에 문서 빌드 도구와 설치 의존성을 준비하고 아래 검사를 실행합니다. 시험은 임시 홈에 deb를 풀고 모의 서비스 상태에서 유지관리 스크립트를 호출합니다. 실제 기기 설치와 다른 버전 간 전환은 별도 시험입니다.
+main 푸시 또는 Actions의 **Publish docs and Termux APT** 수동 실행은 Zensical 문서를 빌드합니다. 공개키와 두 서명, Release 본문, Packages 및 압축본, deb까지 공개 사이트에서 검증해 그대로 복원합니다. 패키지 빌드와 서명 작업은 건너뜁니다. 최초 Release 전의 1.4.326-1은 `packaging/bootstrap.sha256`의 일곱 해시도 대조합니다.
 
 ```sh
-mise run package
-mise run test-package
 mise run pages
-```
-
-`mise run pages`는 문서와 고정 버전의 deb를 함께 다시 만들고 `site/apt`에 pool과 색인을, `site/keys`에 공개키를 둡니다. Python 3, dpkg-deb, GNU coreutils가 필요하며 Termux에서는 문서 빌드용 Python을 사용합니다. 기존 버전 전체를 보존하는 저장소가 아니므로 업데이트 전에 인증된 이전 deb를 `apt download orca`로 따로 보관합니다.
-
-## 배포
-
-검토한 변경을 main에 푸시하거나 Actions의 **Publish docs and Termux APT**에서 main을 선택해 실행합니다. `apt-signing` 환경의 허용 브랜치는 main으로 제한합니다. 워크플로와 배포 스크립트 변경은 서명 권한에 영향을 주므로 병합 전에 검토합니다. 서명 단계만 환경 비밀을 받고 별도 배포 작업이 Pages 쓰기와 OIDC 권한을 사용합니다.
-
-```sh
 mise run verify-pages
 ```
 
-문서, 공개키, InRelease와 Release.gpg, 두 Packages 색인과 deb를 내려받아 검사합니다. gpgv가 필요합니다. 실패하면 공개 버전과 실행 로그를 비교하고 원인을 수정한 뒤 재배포합니다.
+첫 명령은 로컬 문서에 검증한 공개 파일을 합칩니다. 두 번째 명령은 배포된 사이트를 다시 검사합니다. 인터넷 연결, curl, gpgv, dpkg-deb와 문서 빌드 환경이 필요합니다. 복원에 실패하면 배포가 중단되고 직전 사이트가 유지됩니다. 네트워크와 서명, 공개 버전을 확인하세요. 빈 색인이나 로컬 개발판으로 대체하지 마세요.
+
+## 패키지 공개
+
+1. [공식 릴리즈](https://github.com/stablyai/orca/releases)의 Linux ARM64 원본과 체크섬을 대조합니다. 원본을 재배포하지 않습니다. `packaging/release`에 VERSION과 SHA256을 기록합니다. 같은 원본에서 설치기가 바뀌면 REVISION을 올립니다. 이전 공개 버전보다 커야 합니다.
+2. Termux에서 `mise run package`, `mise run test-package`로 임시 홈 설치·교체·제거를 시험합니다. 승인한 변경을 main에 병합하고 문서 배포 완료를 확인합니다. 이때 공개 패키지는 바뀌지 않습니다.
+3. main HEAD에 `orca-vVERSION-REVISION` 형식의 태그를 지정하고 GitHub의 정식 Release를 **Publish**합니다. 예를 들어 VERSION이 1.4.326이고 REVISION이 2라면 `orca-v1.4.326-2`입니다. 배포 검증이 끝날 때까지 main 이동과 후속 릴리즈를 피합니다.
+4. **Orca release published**와 뒤따르는 **Publish docs and Termux APT**의 성공을 확인합니다. `mise run verify-pages`로 결과를 확인하고 Termux에서 `apt-get update`, `apt-cache policy orca`로 후보 버전을 확인합니다.
+
+단순 태그 푸시, 초안, 사전 릴리즈는 서명 대상이 아닙니다. Release 알림은 키나 쓰기 권한이 없습니다. main에서 실행하는 후속 워크플로가 GitHub API로 공개 상태, 태그, 원래 실행의 커밋, main HEAD와 버전을 검증합니다. 검증한 main 커밋만 서명 작업에서 사용합니다. 전용 비밀 이름은 `ORCA_APT_RELEASE_KEY`입니다. `apt-signing`은 main만 허용하고 Pages 쓰기 및 OIDC 권한은 배포 작업에만 둡니다. 동일한 Pages 대기열에서 배포를 직렬화합니다.
+
+공개 Release 버전이 사이트보다 앞서 있으면 일반 문서 배포를 멈춥니다. 실패한 Release 실행의 로그를 확인하고 해당 커밋이 여전히 main HEAD라면 실패한 후속 워크플로를 재실행합니다. 수동 문서 배포로 서명을 대신할 수 없습니다. 더 높은 새 버전이 필요하면 릴리즈 절차를 처음부터 반복합니다. 이전 버전은 색인에서 빠지므로 [업데이트 전 보관](apt.md)을 권장합니다.
 
 ## 전용 키 백업과 교체
 
@@ -38,8 +36,7 @@ export GNUPGHOME=$(mktemp -d "$HOME/orca-signing.XXXXXXXX")
 gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key 'Orca Termux APT' rsa3072 sign 3y
 gpg --fingerprint
 gpg --armor --export-secret-keys > "$GNUPGHOME/backup.asc"
-gpg --export > keys/orca.gpg
-gh secret set ORCA_APT_KEY --env apt-signing < "$GNUPGHOME/backup.asc"
+gpg --export > "$GNUPGHOME/new-public.gpg"
 ```
 
-배포를 잠시 보류하고 새 지문을 독립 채널로 공지한 뒤 공개키, 서명 태스크와 문서를 함께 배포합니다. 기존 사용자는 지문을 대조하고 등록 절차를 반복합니다. 유출 시 배포 중지, 환경 비밀 제거, 폐기 인증서 공지와 재등록을 진행합니다. 새 키를 신뢰하기 전에는 업데이트하지 않습니다.
+복원 검사는 현재 공개키와 저장소의 키를 대조합니다. 키를 바로 덮어쓰면 검사가 중단됩니다. 교체 전에는 기존 서명 검증용 키와 다음 릴리즈 서명용 키를 분리하는 전환 절차를 검토하고, 새 지문을 독립된 채널로 공지하세요. 기존 사용자는 새 공개키로 등록을 반복합니다. 유출 시 배포를 중지하고 환경 비밀을 제거한 뒤 폐기 인증서를 공지합니다.
