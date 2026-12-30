@@ -4,10 +4,4 @@ set -euo pipefail
 export PREFIX=${PREFIX:-/data/data/com.termux/files/usr}
 dir="$PREFIX/lib/orca-termux"
 . "$dir/release"
-dest="$HOME/.local/share/orca-server"
-mode=install
-if [[ -e $dest || -L $dest ]]; then
-    [[ -f $dest/termux/deb ]] || { echo '기존 수동 설치를 보존합니다.' >&2; exit 1; }
-    mode=upgrade
-fi
-exec bash "$dir/install" "$mode" "$VERSION" "$SHA256"
+. "$dir/install"

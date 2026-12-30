@@ -69,6 +69,7 @@ jobs:
           "$RUNNER_TEMP/tool/bin/pip" install 'uv==0.13.9'
           "$RUNNER_TEMP/tool/bin/uv" run --frozen --no-dev --python 3.13 zensical build
           ./mise/tasks/package
+          ./mise/tasks/test-package --inspect
           . ./packaging/release
           python3 packaging/index.py "dist/orca_${VERSION}-${REVISION}_aarch64.deb"
           install -Dm644 keys/orca.gpg site/keys/orca.gpg

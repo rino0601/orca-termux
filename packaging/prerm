@@ -5,10 +5,10 @@ export PREFIX=${PREFIX:-/data/data/com.termux/files/usr}
 base="$HOME/.local/share"
 dest="$base/orca-server"
 svc="$PREFIX/var/service/orca"
-[[ -f $dest/termux/deb && ! -L $dest ]] || exit 0
+[[ -f $dest/termux/deb && ! -L $dest && ! -L $dest/termux && ! -L $dest/termux/deb ]] || exit 0
 exec 9>"$base/.orca-install.lock"
 flock -n 9
-[[ -f $svc/down && ! -L $svc && $(readlink "$svc/run") == "$dest/termux/run" &&
+[[ -f $svc/down && ! -L $svc && ! -L $svc/log && $(readlink "$svc/run") == "$dest/termux/run" &&
     $(readlink "$svc/log/run") == "$dest/termux/log-run" &&
     $(sv status "$svc") == down:* ]] || {
     echo '서비스 소유권을 확인하고 sv-disable orca 후 다시 시도하세요.' >&2

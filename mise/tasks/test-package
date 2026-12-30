@@ -1,43 +1,116 @@
 #!/bin/sh
 set -eu
-if [ "${1:-}" != isolated ]; then
-    exec env -i HOME="$HOME" PREFIX="$PREFIX" TMPDIR="$TMPDIR" PATH="$PREFIX/bin:/system/bin" /bin/sh "$0" isolated
-fi
 . ./packaging/release
 deb="dist/orca_${VERSION}-${REVISION}_aarch64.deb"
+if [ "${1:-}" = --inspect ]; then
+    deb=${2:-$deb}
+elif [ "${1:-}" != isolated ]; then
+    exec env -i HOME="$HOME" PREFIX="$PREFIX" TMPDIR="$TMPDIR" PATH="$PREFIX/bin:/system/bin" \
+        ORCA_TEST_ARCHIVE="${ORCA_TEST_ARCHIVE:-}" /bin/sh "$0" isolated
+fi
 tmp=$(mktemp -d)
 trap 'rm -r -- "$tmp"' EXIT
 dpkg-deb -R "$deb" "$tmp"
+test "$(dpkg-deb -f "$deb" Package)" = orca
+test "$(dpkg-deb -f "$deb" Architecture)" = aarch64
+lib="$tmp/data/data/com.termux/files/usr/lib/orca-termux"
+for name in preinst postinst prerm; do
+    cmp "packaging/$name" "$tmp/DEBIAN/$name"
+    test "$(stat -c %a "$tmp/DEBIAN/$name")" = 755
+    bash -n "$tmp/DEBIAN/$name"
+done
+for f in packaging/release packaging/lib/install packaging/runtime/*; do
+    cmp "$f" "$lib/${f##*/}"
+    test "$(stat -c %a "$lib/${f##*/}")" = 644
+    case "$f" in *.js) ;; *) bash -n "$f";; esac
+done
+test "$(find "$tmp" -type f ! -path "$tmp/DEBIAN/*" | wc -l)" -eq 9
+echo "Package layout OK: $deb"
+if [ "${1:-}" = --inspect ]; then exit 0; fi
+
 real=$PREFIX
 export HOME="$tmp/home" PREFIX="$tmp/data/data/com.termux/files/usr"
 mkdir -p "$HOME" "$PREFIX/bin"
 ln -s "$real/glibc" "$PREFIX/glibc"
 export PATH="$PREFIX/bin:$real/bin:/system/bin"
 export SVDIR="$PREFIX/var/service"
-unset ORCA_USER_DATA_PATH NODE_OPTIONS LD_PRELOAD LD_LIBRARY_PATH
 cd "$tmp"
+if [ -n "$ORCA_TEST_ARCHIVE" ]; then
+    # Offline fixture still passes through the installer's pinned SHA-256 check.
+    cat > "$PREFIX/bin/curl" <<'CURL'
+#!/bin/sh
+set -eu
+while [ "$1" != -o ]; do shift; done
+cp "$ORCA_TEST_ARCHIVE" "$2"
+CURL
+    chmod +x "$PREFIX/bin/curl"
+fi
 printf '#!/bin/sh\necho "down: mock"\n' > "$PREFIX/bin/sv"
 chmod +x "$PREFIX/bin/sv"
-mkdir -p "$HOME/.config/orca"
-if bash DEBIAN/preinst install; then exit 1; fi
-rmdir "$HOME/.config/orca"
+reject() {
+    if "$@"; then echo "Unexpected success: $*" >&2; exit 1; fi
+}
+profile="$HOME/.config/orca"
+dest="$HOME/.local/share/orca-server"
+mkdir -p "$profile"
+reject bash DEBIAN/preinst install
+reject bash DEBIAN/postinst configure
+rmdir "$profile"
+mkdir -p "$dest/termux"
+touch "$dest/termux/managed"
+reject bash DEBIAN/preinst install
+reject bash DEBIAN/postinst configure
+bash DEBIAN/prerm remove
+test -f "$dest/termux/managed"
+rm "$dest/termux/managed"
+rmdir "$dest/termux" "$dest"
 bash DEBIAN/preinst install
+# Fail halfway through linking, then retry configuration.
+cat > "$PREFIX/bin/ln" <<'LINK'
+#!/bin/sh
+case "$*" in */bin/orca-serve) exit 1;; esac
+exec /data/data/com.termux/files/usr/bin/ln "$@"
+LINK
+chmod +x "$PREFIX/bin/ln"
+reject bash DEBIAN/postinst configure
+test ! -L "$PREFIX/bin/orca-ide-termux"
+test ! -e "$dest"
+rm "$PREFIX/bin/ln"
 bash DEBIAN/postinst configure
 test "$(orca-ide-termux --version)" = "$VERSION"
-echo retained > "$HOME/.config/orca/test-setting"
+test -f "$SVDIR/orca/down"
+test -x "$SVDIR/orca/run"
+test -x "$SVDIR/orca/log/run"
+echo retained > "$profile/test-setting"
+mv "$SVDIR/orca/down" disabled
+reject bash DEBIAN/preinst upgrade
+reject bash DEBIAN/prerm remove
+mv disabled "$SVDIR/orca/down"
+mv "$PREFIX/bin/orca-pair" saved-link
+touch "$PREFIX/bin/orca-pair"
+reject bash DEBIAN/postinst configure
+mv -T saved-link "$PREFIX/bin/orca-pair"
 bash DEBIAN/preinst upgrade
-lib="$PREFIX/lib/orca-termux"
 cp "$lib/release" release
 sed -i 's/^SHA256=.*/SHA256=0000000000000000000000000000000000000000000000000000000000000000/' "$lib/release"
-if bash DEBIAN/postinst configure; then exit 1; fi
+reject bash DEBIAN/postinst configure
 test "$(orca-ide-termux --version)" = "$VERSION"
 cp release "$lib/release"
+touch "$dest/before"
+cp "$lib/orca-ide-termux" launcher
+printf '#!/bin/sh\nexit 1\n' > "$lib/orca-ide-termux"
+reject bash DEBIAN/postinst configure
+test -f "$dest/before"
+cp launcher "$lib/orca-ide-termux"
 bash DEBIAN/postinst configure
-test -f "$HOME/.local/share/orca-server.previous/termux/deb"
+test -f "$dest.previous/before"
+test -f "$dest.previous/termux/deb"
 bash DEBIAN/prerm remove
-test ! -e "$HOME/.local/share/orca-server"
+test ! -e "$dest"
 test ! -L "$PREFIX/bin/orca-serve"
 test ! -e "$SVDIR/orca"
-grep -qx retained "$HOME/.config/orca/test-setting"
+grep -qx retained "$profile/test-setting"
 bash DEBIAN/preinst install
+bash DEBIAN/postinst configure
+grep -qx retained "$profile/test-setting"
 echo 'Package lifecycle OK'

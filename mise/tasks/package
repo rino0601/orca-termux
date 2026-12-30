@@ -16,7 +16,7 @@ trap 'rm -r -- "$root"' EXIT
 lib="$root/data/data/com.termux/files/usr/lib/orca-termux"
 mkdir -p "$lib" "$root/DEBIAN"
 install -m 755 packaging/preinst packaging/postinst packaging/prerm "$root/DEBIAN/"
-install -m 644 packaging/release scripts/install scripts/orca-* scripts/termux-shim.js scripts/run scripts/log-run scripts/boot "$lib/"
+install -m 644 packaging/release packaging/lib/install packaging/runtime/* "$lib/"
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: orca
 Version: $version

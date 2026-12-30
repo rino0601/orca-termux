@@ -15,8 +15,7 @@ sv status orca
 Termux와 동일한 배포처의 [Termux:Boot](https://github.com/termux/termux-boot)를 설치하고 아이콘을 한 번 눌러 초기화합니다. Android 설정에서 필요한 백그라운드 실행과 자동 시작을 허용합니다.
 
 ```sh
-src="$HOME/orca-termux/scripts/boot"
-if [ -f "$PREFIX/lib/orca-termux/boot" ]; then src="$PREFIX/lib/orca-termux/boot"; fi
+src="$PREFIX/lib/orca-termux/boot"
 mkdir -p "$HOME/.termux/boot"
 boot="$HOME/.termux/boot/20-orca-services"
 cp -n "$src" "$boot"

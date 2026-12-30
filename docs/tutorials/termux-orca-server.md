@@ -15,37 +15,35 @@ printf '%s\n' "$PREFIX"
 
 순서대로 `aarch64`, `Android`, `/data/data/com.termux/files/usr`가 나오는지 확인합니다. 설치 파일은 실행 권한과 로컬 소켓을 지원하는 Termux 홈에 둡니다. 공유 저장소 권한과 루트 권한은 필요 없습니다.
 
-## 2. 패키지 준비
+## 2. 두 저장소 등록
+
+먼저 glibc 패키지를 제공하는 저장소와 공개키 확인 도구를 준비합니다.
 
 ```sh
 pkg update
-pkg upgrade
-pkg install git curl ca-certificates tar gzip coreutils grep sed util-linux termux-services glibc-repo
+pkg install glibc-repo curl gnupg
 pkg update
-pkg install glibc gcc-libs-glibc patchelf-glibc ca-certificates-glibc
+```
+
+이제 [커뮤니티 APT 최초 등록](../how-to/apt.md)에서 **공개키 지문 대조와 저장소 등록**을 완료하고 여기로 돌아옵니다. 이미 설치한 패키지 준비 단계는 건너뜁니다.
+
+```sh
+pkg update
+apt-cache policy orca
+```
+
+서명 오류가 없고 `https://rino0601.github.io/orca-termux/apt`의 `stable/main`에서 aarch64 후보 버전이 보이면 다음으로 넘어갑니다.
+
+## 3. 패키지 설치
+
+```sh
+pkg install orca
 . "$PREFIX/etc/profile.d/start-services.sh"
+dpkg-query -W orca
+orca-ide-termux --version
 ```
 
-업데이트 확인에 응답하고 각 명령이 성공한 뒤 다음 줄을 실행합니다. 이제 서비스 관리자가 실행됩니다.
-
-```sh
-command -v sv flock
-"$PREFIX/glibc/bin/patchelf" --version
-printf '%s\n' "$SVDIR"
-```
-
-두 실행 파일 경로, patchelf 버전, 끝이 `/var/service`인 경로가 보입니다.
-
-## 3. 저장소와 서버 설치
-
-```sh
-cd "$HOME"
-git clone https://github.com/rino0601/orca-termux.git
-cd orca-termux
-bash scripts/install install 1.4.326
-```
-
-이미 이 저장소를 받았다면 해당 디렉터리에서 마지막 명령만 실행합니다. 설치기는 지정 버전의 Linux ARM64 압축 파일과 체크섬을 내려받습니다. `orca-server-linux-arm64.tar.gz: OK`, `1.4.326`, 서비스 중지 안내가 차례로 나옵니다. 오류가 나면 여기서 멈추고 [설치와 시작 실패 진단](../how-to/diagnose-server-not-starting.md)을 따릅니다.
+패키지가 의존성을 설치하고 공식 Linux ARM64 배포본을 내려받아 고정된 SHA-256으로 검증합니다. GitHub에 접속할 수 있어야 합니다. 패키지 버전에는 끝에 개정 번호가 붙습니다. 예를 들어 `1.4.326-1`의 서버 출력은 `1.4.326`입니다. 오류가 있으면 [설치 실패 진단](../how-to/diagnose-server-not-starting.md)을 따릅니다.
 
 ## 4. 같은 기기에서 시작
 

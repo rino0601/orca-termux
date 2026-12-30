@@ -1,4 +1,4 @@
-# Termux에서 로컬 APT 시험하기
+# 개발자용 로컬 APT 시험하기
 
 Android ARM64 Termux의 개인 홈에 저장소를 둡니다. 로컬 개발판은 이 기기에서만 쓰며 [공개 APT](apt.md)와 키, 버전, 설치 우선순위가 다릅니다. 운영 서버가 있는 기기에서는 설치 시뮬레이션과 다운로드까지만 진행하세요.
 
@@ -36,7 +36,7 @@ mkdir -p build/download
 cmp "build/download/orca_${version}_aarch64.deb" "build/apt/pool/main/o/orca/orca_${version}_aarch64.deb"
 ```
 
-버전은 `1.4.326-1~local.날짜시각` 형식입니다. `cmp`가 출력 없이 성공하면 두 파일이 같습니다. 실제 설치는 별도 시험 기기에서만 [공개판 설치](apt.md)의 선행 패키지를 준비한 뒤 `apt-get install "orca=$version"`으로 진행합니다. 패키지 이름과 설치 경로는 공개판과 같아 동시에 설치할 수 없습니다.
+버전은 `1.4.326-1~local.날짜시각` 형식입니다. `cmp`가 출력 없이 성공하면 두 파일이 같습니다. 설치 동작은 별도 개발 환경의 `mise run package`와 `mise run test-package`로 시험합니다. 실제 사용자 설치에는 [공개판](apt.md)을 사용합니다. 패키지 이름과 설치 경로는 공개판과 같아 동시에 설치할 수 없습니다.
 
 ## 다시 만들거나 해제하기
 

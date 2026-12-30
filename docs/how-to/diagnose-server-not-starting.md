@@ -11,8 +11,8 @@ ls -l "$PREFIX/glibc/lib/ld-linux-aarch64.so.1" "$PREFIX/glibc/bin/patchelf"
 ls -ld "$HOME/.config/orca" "$HOME/.local/share/orca-server" "$PREFIX/var/service/orca"
 ```
 
-- 실행 파일이 없으면 [패키지 준비](../tutorials/termux-orca-server.md)를 반복합니다. 새 설치 전에는 마지막 세 경로가 없어야 합니다.
-- SHA-256 오류나 404가 나오면 태그와 ARM64 자산을 확인합니다. 검증을 건너뛰지 않습니다.
+- 실행 파일이 없으면 [패키지 준비](../tutorials/termux-orca-server.md)를 반복합니다. 처음 설치할 때는 마지막 세 경로가 없어야 합니다. 제거 뒤 남은 패키지 프로필은 재사용할 수 있습니다.
+- SHA-256 오류나 404가 나오면 [패키지의 복구 절차](upgrade.md)에서 네트워크와 배포본 상태를 확인합니다. 검증을 건너뛰지 않습니다.
 - 기존 설치가 감지되면 덮어쓰기를 중단합니다. 설치 도중 중단된 경우에도 프로필과 프로그램, 서비스 링크를 보존하고 [경로 표](../reference/paths-and-versions.md)에서 소유자를 확인합니다. 관리 표식이 있는 완전한 설치만 [교체 절차](upgrade.md)를 씁니다.
 
 ## 서비스가 보이지 않거나 반복 종료할 때
@@ -32,7 +32,7 @@ orca-ide-termux status --json
 
 ## 생성된 CLI 경로만 깨졌을 때
 
-이 저장소로 설치한 서버에서 `orca-ide-termux --version`은 성공하고 홈의 `orca`만 실패할 때 사용합니다. 생성된 파일이 남아 있다면 설치본의 Node로 셸과 Node 경로를 다시 맞춥니다.
+패키지로 설치한 서버에서 `orca-ide-termux --version`은 성공하고 홈의 `orca`만 실패할 때 사용합니다. 생성된 파일이 남아 있다면 설치본의 Node로 셸과 Node 경로를 다시 맞춥니다.
 
 ```sh
 root="$HOME/.local/share/orca-server"

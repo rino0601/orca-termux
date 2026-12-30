@@ -1,14 +1,15 @@
 # 명령과 옵션
 
-기준 버전은 Linux ARM64 서버 1.4.326입니다. 설치와 교체 명령은 저장소 루트에서 실행합니다.
+기준 버전은 Linux ARM64 서버 1.4.326입니다. [저장소 등록](../how-to/apt.md)을 마친 Termux에서 사용합니다.
 
-## 저장소 명령
+## 패키지와 CLI 명령
 
 | 명령 | 동작 |
 | --- | --- |
-| `bash scripts/install install 1.4.326` | 새 프로필과 비활성 runit 서비스를 만듭니다. |
-| `bash scripts/install upgrade 1.4.326` | 지정 버전으로 교체합니다. 예시 버전은 고정값입니다. |
-| `bash scripts/install rollback` | 현재 프로그램과 직전 백업을 맞바꿉니다. |
+| `apt-cache policy orca` | 설치 버전과 후보 버전, 출처를 표시합니다. |
+| `pkg install orca` | 처음 설치하거나 후보 버전으로 갱신합니다. |
+| `dpkg --configure orca` | 설정 단계가 실패한 패키지를 다시 구성합니다. |
+| `pkg uninstall orca` | 패키지 관리 대상만 제거하고 프로필을 보존합니다. |
 | `orca-ide-termux --version` | 활성 설치의 버전을 표시합니다. |
 | `orca-ide-termux status --json` | `result.app.running`, `result.runtime.state`, `result.runtime.reachable` 등을 반환합니다. |
 | `orca-serve` | runit에서 호출하는 포그라운드 서버입니다. |
@@ -16,7 +17,7 @@
 | `orca-ide-termux pair devices` | 연결한 기기를 열거합니다. |
 | `orca-ide-termux pair revoke ID` | 지정한 기기의 권한을 해제합니다. |
 
-`upgrade`와 `rollback`은 관리 표식, `down` 파일, runit의 중지 상태를 확인합니다. 세 설치 명령 모두 서비스를 자동으로 시작하지 않습니다.
+교체와 제거는 관리 표식, `down` 파일과 runit의 중지 상태를 확인합니다. 설치 직후 서비스는 비활성 상태입니다.
 
 ## 서비스와 네트워크
 

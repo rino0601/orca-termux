@@ -19,8 +19,7 @@ test -f "$SVDIR/orca/down"
 
 ```sh
 boot="$HOME/.termux/boot/20-orca-services"
-src="$HOME/orca-termux/scripts/boot"
-if [ -f "$PREFIX/lib/orca-termux/boot" ]; then src="$PREFIX/lib/orca-termux/boot"; fi
+src="$PREFIX/lib/orca-termux/boot"
 cmp "$src" "$boot" &&
     mv -n "$boot" "$HOME/.termux/20-orca-services.disabled"
 test ! -e "$boot"

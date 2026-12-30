@@ -16,7 +16,7 @@ mise run verify-pages
 ## 패키지 공개
 
 1. [공식 릴리즈](https://github.com/stablyai/orca/releases)의 Linux ARM64 원본과 체크섬을 대조합니다. 원본을 재배포하지 않습니다. `packaging/release`에 VERSION과 SHA256을 기록합니다. 같은 원본에서 설치기가 바뀌면 REVISION을 올립니다. 이전 공개 버전보다 커야 합니다.
-2. Termux에서 `mise run package`, `mise run test-package`로 임시 홈 설치·교체·제거를 시험합니다. 승인한 변경을 main에 병합하고 문서 배포 완료를 확인합니다. 이때 공개 패키지는 바뀌지 않습니다.
+2. `packaging/lib/install`은 postinst에서 불러오며 `packaging/runtime/`의 파일과 함께 패키지에 들어갑니다. Termux에서 `mise run package`, `mise run test-package --inspect`, `mise run test-package`로 임시 홈 설치·교체·제거를 시험합니다. 승인한 변경을 main에 병합하고 문서 배포 완료를 확인합니다. 이때 공개 패키지는 바뀌지 않습니다.
 3. main HEAD에 `orca-vVERSION-REVISION` 형식의 태그를 지정하고 GitHub의 정식 Release를 **Publish**합니다. 예를 들어 VERSION이 1.4.326이고 REVISION이 2라면 `orca-v1.4.326-2`입니다. 배포 검증이 끝날 때까지 main 이동과 후속 릴리즈를 피합니다.
 4. **Orca release published**와 뒤따르는 **Publish docs and Termux APT**의 성공을 확인합니다. `mise run verify-pages`로 결과를 확인하고 Termux에서 `apt-get update`, `apt-cache policy orca`로 후보 버전을 확인합니다.
 
