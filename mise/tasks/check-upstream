@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+python=python3
+if [ "$(uname -o 2>/dev/null || :)" = Android ]; then
+    python=.uv-cache/termux/venv/bin/python
+    if [ ! -x "$python" ]; then mise run build; fi
+fi
+exec "$python" packaging/upstream.py check "$@"

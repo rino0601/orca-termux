@@ -1,0 +1,73 @@
+name: Check upstream Orca
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Stable vX.Y.Z tag (empty for latest)'
+        required: false
+        type: string
+
+permissions: {}
+concurrency:
+  group: orca-upstream
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.repository == 'rino0601/orca-termux' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      digest: ${{ steps.release.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.version }}
+        run: python3 packaging/upstream.py probe "$TAG"
+
+  validate:
+    needs: probe
+    if: needs.probe.outputs.tag != ''
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: ./mise/tasks/test-upstream
+      - name: Verify archive, inspect packages and test bundled Node and CLI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.probe.outputs.tag }}
+          EXPECTED_SHA256: ${{ needs.probe.outputs.digest }}
+        run: python3 packaging/upstream.py validate "$TAG"
+
+  propose:
+    needs: [probe, validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Recheck metadata and publish only the three pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.probe.outputs.tag }}
+          EXPECTED_SHA256: ${{ needs.probe.outputs.digest }}
+        run: python3 packaging/upstream.py publish "$TAG"

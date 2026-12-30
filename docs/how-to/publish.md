@@ -15,6 +15,33 @@ mise run verify-pages
 
 공개 등록 파일의 원본은 `packaging/apt/orca.list`입니다. 두 배포 경로 모두 `mise/tasks/pages --assets`로 이를 사이트 루트에 복사합니다. 등록 파일을 바꿀 때는 허용 출처와 전용 키 경로를 검토하고 `sha256sum packaging/apt/orca.list`의 결과로 [설치 안내](apt.md)의 `list_sha256`을 갱신합니다. `sh packaging/test-apt.sh`로 공개 설정과 격리한 로컬 등록을 확인하세요. 로컬 설정은 공개하지 않습니다.
 
+## 상류 버전 확인과 업데이트 PR
+
+**Check upstream Orca**는 6시간마다 [stablyai/orca의 최신 정식 릴리즈](https://github.com/stablyai/orca/releases/latest)를 확인합니다. 예정 시각은 한국 시간 매일 03:17, 09:17, 15:17, 21:17입니다. GitHub의 실행 대기 시간에 따라 늦어질 수 있습니다. 수동 확인은 Actions에서 main을 선택하고 **Run workflow**를 누릅니다. `version`을 비우면 최신판을, `v1.4.327`처럼 지정하면 해당 정식 태그를 검사합니다.
+
+로컬에서는 저장소 루트에서 다음 명령을 사용합니다. GitHub CLI 로그인, curl, Python 3.11 이상이 필요합니다. Termux는 [문서 빌드 환경](run-setup.md)의 Python을 사용합니다.
+
+```sh
+mise run test-upstream
+mise run check-upstream
+mise run check-upstream v1.4.327
+```
+
+`check-upstream`은 버전 파일을 바꾸지 않습니다. 새 버전이면 Linux ARM64 압축 파일을 임시로 받아 GitHub API의 공식 자산 SHA-256과 크기, 경로, 버전, ARM64 실행 파일과 Node 해시를 대조합니다. 같은 버전이나 구버전은 건너뜁니다. 같은 버전의 해시가 변경되거나 필요한 정보가 없으면 중단합니다.
+
+직접 시험하려면 별도 작업 사본에서 아래 명령을 실행합니다. `update-upstream`도 버전을 생략할 수 있습니다. 검증 후 `packaging/release`의 버전과 해시를 갱신하고 개정 번호를 1로 초기화하며 두 control의 버전을 맞춥니다. 로컬 명령은 PR을 만들지 않습니다.
+
+```sh
+mise run update-upstream v1.4.327
+mise run package
+mise run test-package --inspect
+mise run test-package
+```
+
+Actions는 버전별 `automation/orca-vX.Y.Z` 브랜치에서 main으로 보낸 이전 PR이 있으면 종료합니다. 닫힌 PR도 포함하므로 필요하면 이전 PR을 검토하세요. PR 생성 전 읽기 전용 ARM64 Linux 작업에서 두 deb의 구성과 번들 Node·CLI 버전을 검증합니다. 별도의 쓰기 작업이 main과 상류 메타데이터를 재확인하고 세 파일만 커밋합니다. 상류 코드를 실행하는 작업의 파일을 쓰기 작업으로 넘기지 않습니다. 브랜치 푸시 후 PR 생성에 실패하면 기존 브랜치와 main의 차이를 확인하고 해당 브랜치에서 PR을 여세요.
+
+`GITHUB_TOKEN`으로 생성한 PR은 후속 CI가 실행되지 않을 수 있습니다. 자동화 실행 로그와 세 파일의 변경을 확인하고, 병합 전에 Termux에서 격리 설치와 이전 버전 교체, 프로필 보존 및 서비스 준비 상태를 확인합니다. 자동 병합이나 자동 패키지 공개는 하지 않습니다.
+
 ## 패키지 공개
 
 1. [공식 릴리즈](https://github.com/stablyai/orca/releases)의 Linux ARM64 원본과 체크섬을 대조합니다. 원본을 재배포하지 않습니다. `packaging/release`에 VERSION과 SHA256을 기록합니다. 같은 원본에서 설치기가 바뀌면 REVISION을 올립니다. 이전 공개 버전보다 커야 합니다. `packaging/orca/control`, `packaging/orca-github/control`의 `Version`도 모두 같은 `VERSION-REVISION`으로 맞춥니다. 불일치하면 빌드가 멈춥니다. 개발판만 임시 사본의 버전에 `~local.날짜시각`을 붙입니다.
