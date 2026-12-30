@@ -12,8 +12,6 @@ patch="$glibc/bin/patchelf"
 loader="$glibc/lib/ld-linux-aarch64.so.1"
 commands=(orca-ide-termux orca-serve orca-pair)
 [[ $(uname -m) == aarch64 && $(uname -o) == Android ]] || die 'Android ARM64 전용입니다.'
-[[ -x $patch && -x $loader && -r $glibc/etc/ssl/certs/ca-certificates.crt ]] ||
-    die 'glibc, patchelf-glibc, ca-certificates-glibc를 확인하세요.'
 mkdir -p "$base"
 exec 9>"$base/.orca-install.lock"
 flock -n 9 || die '다른 설치가 진행 중입니다.'

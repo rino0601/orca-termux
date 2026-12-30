@@ -13,6 +13,11 @@ trap 'rm -r -- "$tmp"' EXIT
 dpkg-deb -R "$deb" "$tmp"
 test "$(dpkg-deb -f "$deb" Package)" = orca
 test "$(dpkg-deb -f "$deb" Architecture)" = aarch64
+depends=$(dpkg-deb -f "$deb" Depends | tr ',' '\n' | sed 's/^ *//')
+for pkg in bash coreutils curl ca-certificates tar gzip grep sed util-linux runit termux-services \
+    glibc gcc-libs-glibc patchelf-glibc ca-certificates-glibc; do
+    printf '%s\n' "$depends" | grep -Fxq "$pkg" || { echo "Missing dependency: $pkg" >&2; exit 1; }
+done
 lib="$tmp/data/data/com.termux/files/usr/lib/orca-termux"
 for name in preinst postinst prerm; do
     cmp "packaging/$name" "$tmp/DEBIAN/$name"
@@ -64,7 +69,8 @@ bash DEBIAN/prerm remove
 test -f "$dest/termux/managed"
 rm "$dest/termux/managed"
 rmdir "$dest/termux" "$dest"
-bash DEBIAN/preinst install
+# Fresh preinst runs before Depends are configured. Only Essential Bash is available.
+PATH="$tmp/empty" "$real/bin/bash" DEBIAN/preinst install
 # Fail halfway through linking, then retry configuration.
 cat > "$PREFIX/bin/ln" <<'LINK'
 #!/bin/sh

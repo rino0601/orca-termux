@@ -22,17 +22,16 @@ printf '%s\n' "$PREFIX"
 ```sh
 pkg update
 pkg install glibc-repo curl gnupg
-pkg update
 ```
 
 이제 [커뮤니티 APT 최초 등록](../how-to/apt.md)에서 **공개키 지문 대조와 저장소 등록**을 완료하고 여기로 돌아옵니다. 이미 설치한 패키지 준비 단계는 건너뜁니다.
 
 ```sh
 pkg update
-apt-cache policy orca
+apt-cache policy orca glibc gcc-libs-glibc patchelf-glibc ca-certificates-glibc
 ```
 
-서명 오류가 없고 `https://rino0601.github.io/orca-termux/apt`의 `stable/main`에서 aarch64 후보 버전이 보이면 다음으로 넘어갑니다.
+서명 오류가 없고 다섯 패키지 모두 후보 버전이 보이면 다음으로 넘어갑니다. `orca`의 출처는 `https://rino0601.github.io/orca-termux/apt`의 `stable/main`입니다. glibc 색인이 없으면 APT가 설치 계획을 세울 수 없으므로 두 저장소 등록 후 색인 갱신을 마쳐야 합니다.
 
 ## 3. 패키지 설치
 
@@ -43,7 +42,7 @@ dpkg-query -W orca
 orca-ide-termux --version
 ```
 
-패키지가 의존성을 설치하고 공식 Linux ARM64 배포본을 내려받아 고정된 SHA-256으로 검증합니다. GitHub에 접속할 수 있어야 합니다. 패키지 버전에는 끝에 개정 번호가 붙습니다. 예를 들어 `1.4.326-1`의 서버 출력은 `1.4.326`입니다. 오류가 있으면 [설치 실패 진단](../how-to/diagnose-server-not-starting.md)을 따릅니다.
+APT가 위의 glibc 관련 네 패키지와 서비스 도구 등 필수 의존성을 자동 설치합니다. 이어서 Orca 설치 관리자가 공식 Linux ARM64 배포본을 내려받아 고정된 SHA-256으로 검증합니다. GitHub에 접속할 수 있어야 합니다. 패키지 버전에는 끝에 개정 번호가 붙습니다. 예를 들어 `1.4.326-1`의 서버 출력은 `1.4.326`입니다. 오류가 있으면 [설치 실패 진단](../how-to/diagnose-server-not-starting.md)을 따릅니다.
 
 ## 4. 같은 기기에서 시작
 

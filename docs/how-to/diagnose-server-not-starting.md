@@ -2,6 +2,10 @@
 
 실패한 단계부터 확인합니다. 서비스가 실행 중인 상태에서 두 번째 서버를 띄우지 마세요.
 
+## APT에서 설치 후보를 찾지 못할 때
+
+`not installable`이나 `Candidate: (none)`이 나오면 먼저 `pkg update`의 오류를 확인합니다. glibc 패키지가 누락되면 `pkg install glibc-repo`로 저장소를 활성화하고 `pkg update`로 색인을 다시 받습니다. Orca 후보가 없으면 [저장소 등록과 지문](apt.md)을 확인합니다. 후보가 모두 보인 뒤 `pkg install orca`를 다시 실행합니다.
+
 ## 설치기가 멈출 때
 
 ```sh

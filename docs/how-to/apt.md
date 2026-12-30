@@ -9,8 +9,9 @@
 ```sh
 pkg update
 pkg install glibc-repo curl gnupg
-pkg update
 ```
+
+`glibc-repo`는 Termux에 glibc 저장소 주소를 추가합니다. `curl`과 `gnupg`는 아래 공개키 다운로드와 지문 확인에 씁니다. APT는 설치를 시작하기 전에 현재 색인으로 의존성을 계산합니다. glibc 색인이 없는 새 기기에서는 `glibc-repo`와 `orca`를 한 번에 설치할 수 없습니다. 두 저장소를 등록한 뒤 아래 설치 단계에서 `pkg update`를 실행하세요.
 
 ### 공개키 지문 대조와 저장소 등록
 
@@ -45,16 +46,18 @@ pkg update
 
 ```sh
 pkg update
-apt-cache policy orca
+apt-cache policy orca glibc gcc-libs-glibc patchelf-glibc ca-certificates-glibc
 ```
 
-`https://rino0601.github.io/orca-termux/apt`에서 후보 버전이 표시되는지 확인합니다. 서명 오류나 후보 누락이 있으면 진행하지 않습니다.
+`orca`는 `https://rino0601.github.io/orca-termux/apt`에서, 나머지 네 패키지는 Termux glibc 저장소에서 후보 버전이 표시되어야 합니다. 서명 오류나 후보 누락이 있으면 [색인부터 점검](diagnose-server-not-starting.md)하세요.
 
 ```sh
 pkg install orca
 . "$PREFIX/etc/profile.d/start-services.sh"
 orca-ide-termux --version
 ```
+
+APT가 동적 로더(`glibc`), C++ 런타임(`gcc-libs-glibc`), ELF 수정 도구(`patchelf-glibc`), Node용 인증서(`ca-certificates-glibc`)와 서비스 도구(`termux-services`, `runit`) 등을 함께 설치합니다. Wi-Fi 주소 자동 탐지용 Termux:API와 재부팅 자동 시작용 Termux:Boot는 선택 사항입니다.
 
 deb에는 설치 관리자와 실행 스크립트가 들어 있습니다. 기기에서 GitHub의 공식 Linux ARM64 배포본을 내려받아 패키지에 고정된 SHA-256과 대조합니다. curl 요청이 가능해야 합니다.
 
