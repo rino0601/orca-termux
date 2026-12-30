@@ -10,6 +10,10 @@ fetch() {
     curl -fsSL --retry 3 --max-time 60 "$base/$1?verify=$(date +%s)-$$" -o "$1"
 }
 cd "$tmp"
+if [ "${1:-}" != restore ]; then
+    fetch orca.list
+    cmp "$root/packaging/apt/orca.list" orca.list
+fi
 fetch keys/orca.gpg
 cmp "$root/keys/orca.gpg" keys/orca.gpg
 suite=apt/dists/stable
@@ -23,22 +27,35 @@ for f in main/binary-aarch64/Packages main/binary-aarch64/Packages.gz; do
 done
 index="$suite/main/binary-aarch64/Packages"
 gzip -dc "$index.gz" | cmp - "$index"
-version=$(sed -n 's/^Version: //p' "$index")
+version=$(sed -n 's/^Version: //p' "$index" | sort -u)
+test "$(printf '%s\n' "$version" | wc -l)" -eq 1
 printf '%s\n' "$version" | grep -Ex '[0-9]+\.[0-9]+\.[0-9]+-[0-9]+'
-test "$(grep -c '^Package:' "$index")" = 1
-grep -Fx 'Package: orca' "$index"
-deb="pool/main/o/orca/orca_${version}_aarch64.deb"
-grep -Fx "Filename: $deb" "$index"
-fetch "apt/$deb"
-awk -v f="apt/$deb" '/^SHA256: / {print $2 "  " f}' "$index" | sha256sum -c -
-test "$(dpkg-deb -f "apt/$deb" Version)" = "$version"
-test "$(dpkg-deb -f "apt/$deb" Architecture)" = aarch64
+names=orca
+if [ "$version" != 1.4.326-1 ]; then
+    dpkg --compare-versions "$version" gt 1.4.326-1
+    names="orca orca-github"
+fi
+# Derive paths from allowed names, never from untrusted Filename fields.
+# Reconstruct all stanzas in publication order to catch extras and duplicates.
+for name in $names; do
+    deb="pool/main/o/orca/${name}_${version}_aarch64.deb"
+    fetch "apt/$deb"
+    hash=$(awk -v name="$name" '/^Package: / {pkg=$2} /^SHA256: / && pkg==name {print $2}' "$index")
+    test "$(sha256sum "apt/$deb" | cut -d' ' -f1)" = "$hash"
+    test "$(dpkg-deb -f "apt/$deb" Package)" = "$name"
+    test "$(dpkg-deb -f "apt/$deb" Version)" = "$version"
+    test "$(dpkg-deb -f "apt/$deb" Architecture)" = aarch64
+    {
+        dpkg-deb -f "apt/$deb"
+        printf 'Filename: %s\nSize: %s\nSHA256: %s\n\n' "$deb" "$(stat -c %s "apt/$deb")" "$hash"
+    } >> expected
+done
+cmp expected "$index"
 if [ "$version" = 1.4.326-1 ]; then
     sha256sum -c "$root/packaging/bootstrap.sha256"
-else
-    dpkg --compare-versions "$version" gt 1.4.326-1
 fi
 case "${1:-}" in
+    staged) ;;
     restore)
         test ! -e "$root/site/apt" && test ! -e "$root/site/keys" || exit 1
         cp -R apt keys "$root/site/" ;;

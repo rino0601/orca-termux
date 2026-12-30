@@ -1,0 +1,3 @@
+Package: orca orca-github
+Pin: release o=Orca-Termux-Local
+Pin-Priority: -1

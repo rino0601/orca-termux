@@ -36,7 +36,9 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/tool"
           "$RUNNER_TEMP/tool/bin/pip" install 'uv==0.13.9'
           "$RUNNER_TEMP/tool/bin/uv" run --frozen --no-dev --python 3.13 zensical build
-          touch site/.nojekyll
+          ./mise/tasks/pages --assets
+      - name: Test APT configuration in isolation
+        run: sh packaging/test-apt.sh
       - name: Restore verified public APT
         run: ./mise/tasks/verify-pages restore
       - id: policy
@@ -73,7 +75,7 @@ jobs:
           . ./packaging/release
           python3 packaging/index.py "dist/orca_${VERSION}-${REVISION}_aarch64.deb"
           install -Dm644 keys/orca.gpg site/keys/orca.gpg
-          touch site/.nojekyll
+          ./mise/tasks/pages --assets
       - name: Sign and verify APT metadata
         env:
           SIGNING_KEY: ${{ secrets.ORCA_APT_RELEASE_KEY }}
@@ -84,6 +86,8 @@ jobs:
           printf '%s' "$SIGNING_KEY" | gpg --batch --import
           unset SIGNING_KEY
           ./mise/tasks/sign
+      - name: Verify signed package set before deployment
+        run: ORCA_PAGES_URL="file://$PWD/site" ./mise/tasks/verify-pages staged
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: site

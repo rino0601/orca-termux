@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
-mise run build
-./mise/tasks/verify-pages restore
+if [ "${1:-}" != --assets ]; then
+    mise run build
+    ./mise/tasks/verify-pages restore
+fi
+# The public source list is independent of the signed repository snapshot.
+install -Dm644 packaging/apt/orca.list site/orca.list
 touch site/.nojekyll

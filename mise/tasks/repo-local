@@ -6,12 +6,13 @@ if [ "${1:-}" != locked ]; then exec flock -no build/.local-apt.lock "$0" locked
 tmp=$(mktemp -d "$PWD/build/.apt.XXXXXXXX")
 trap 'rm -r -- "$tmp"' EXIT
 ./mise/tasks/package --local "$tmp"
+./mise/tasks/test-package --inspect "$tmp"/orca_*.deb
 python=python3
 if [ "$(uname -o 2>/dev/null || :)" = Android ]; then
     python=.uv-cache/termux/venv/bin/python
     if [ ! -x "$python" ]; then mise run build; fi
 fi
-"$python" packaging/index.py "$tmp"/*.deb "$tmp/apt"
+"$python" packaging/index.py "$tmp"/orca_*.deb "$tmp/apt"
 export GNUPGHOME="$HOME/.local/share/orca-termux-local-gpg"
 mkdir -p "$GNUPGHOME"
 chmod 700 "$GNUPGHOME"
@@ -45,4 +46,4 @@ if ! mv -T "$tmp/apt" build/apt; then
     exit 1
 fi
 echo "file://$PWD/build/apt   $key"
-grep '^Version:' build/apt/dists/stable/main/binary-aarch64/Packages
+grep -E '^(Package|Version):' build/apt/dists/stable/main/binary-aarch64/Packages

@@ -1,0 +1,9 @@
+Package: orca-github
+Version: 1.4.326-2
+Architecture: aarch64
+Maintainer: Orca Termux <apt@rino0601.github.io>
+Section: metapackages
+Priority: optional
+Depends: orca, gh, git, openssh
+Homepage: https://github.com/rino0601/orca-termux
+Description: Orca with GitHub CLI, Git and SSH

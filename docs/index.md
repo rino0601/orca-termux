@@ -4,7 +4,7 @@ Android ARM64 기기 한 대를 Orca 서버로 쓰고, 같은 기기 또는 같�
 
 **[처음부터 pkg로 설치하고 모바일 앱 연결하기](tutorials/termux-orca-server.md)**
 
-사용자 설치는 `glibc-repo`와 [서명된 커뮤니티 저장소](how-to/apt.md)를 등록한 뒤 `pkg install orca`로 진행합니다.
+사용자 설치는 `glibc-repo`와 [서명된 커뮤니티 저장소](how-to/apt.md)를 등록하고 색인을 갱신한 뒤 `pkg install orca`로 진행합니다. 공개판 1.4.326-1에는 기본 구성만 있습니다. 후속 Release에서 제공할 [GitHub 구성](how-to/apt.md)도 확인하세요.
 
 처음에는 같은 기기의 앱으로 연결합니다. 연결 후 다른 기기를 추가하거나 재부팅 시 시작하도록 설정할 수 있습니다.
 

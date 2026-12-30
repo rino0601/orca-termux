@@ -10,24 +10,26 @@ fi
 export SOURCE_DATE_EPOCH=1767225600
 umask 022
 mkdir -p "$output"
-root=$(mktemp -d)
-chmod 755 "$root"
-trap 'rm -r -- "$root"' EXIT
-lib="$root/data/data/com.termux/files/usr/lib/orca-termux"
-mkdir -p "$lib" "$root/DEBIAN"
-install -m 755 packaging/preinst packaging/postinst packaging/prerm "$root/DEBIAN/"
-install -m 644 packaging/release packaging/lib/install packaging/runtime/* "$lib/"
-cat > "$root/DEBIAN/control" <<CONTROL
-Package: orca
-Version: $version
-Architecture: aarch64
-Maintainer: Orca Termux <apt@rino0601.github.io>
-Section: utils
-Priority: optional
-Depends: bash, coreutils, curl, ca-certificates, tar, gzip, grep, sed, util-linux, runit, termux-services, glibc, gcc-libs-glibc, patchelf-glibc, ca-certificates-glibc
-Homepage: https://github.com/rino0601/orca-termux
-Description: Community installer for Orca headless server on Termux
- Downloads the pinned upstream ARM64 release on the device.
-CONTROL
-find "$root" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
-dpkg-deb --root-owner-group -Zxz --threads-max=1 -b "$root" "$output/orca_${version}_aarch64.deb"
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+for name in orca orca-github; do
+    control="packaging/$name/control"
+    grep -Fxq "Package: $name" "$control"
+    grep -Fxq "Version: $VERSION-$REVISION" "$control" || {
+        echo "Version mismatch in $control (expected $VERSION-$REVISION)" >&2
+        exit 1
+    }
+    root="$tmp/$name"
+    install -Dm644 "$control" "$root/DEBIAN/control"
+    if [ "${1:-}" = --local ]; then
+        sed -i "s/^Version:.*/Version: $version/" "$root/DEBIAN/control"
+    fi
+    if [ "$name" = orca ]; then
+        lib="$root/data/data/com.termux/files/usr/lib/orca-termux"
+        mkdir -p "$lib"
+        install -m 755 packaging/preinst packaging/postinst packaging/prerm "$root/DEBIAN/"
+        install -m 644 packaging/release packaging/lib/install packaging/runtime/* "$lib/"
+    fi
+    find "$root" -exec touch -d "@$SOURCE_DATE_EPOCH" {} +
+    dpkg-deb --root-owner-group -Zxz --threads-max=1 -b "$root" "$output/${name}_${version}_aarch64.deb"
+done

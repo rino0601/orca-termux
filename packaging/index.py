@@ -1,9 +1,10 @@
-"""Create a single-architecture Debian repository from the selected deb."""
+"""Create a single-architecture Debian repository from one version of the package set."""
 import gzip
 import hashlib
 import shutil
 import subprocess
 import sys
+from email.parser import Parser
 from email.utils import formatdate
 from pathlib import Path
 
@@ -15,17 +16,25 @@ binary = suite / "main/binary-aarch64"
 pool = root / "pool/main/o/orca"
 pool.mkdir(parents=True, exist_ok=True)
 binary.mkdir(parents=True, exist_ok=True)
-target = pool / deb.name
-shutil.copyfile(deb, target)
 
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-fields = subprocess.check_output(["dpkg-deb", "-f", deb], text=True).rstrip()
-data = (f"{fields}\nFilename: {target.relative_to(root)}\n"
-        f"Size: {target.stat().st_size}\nSHA256: {digest(target)}\n\n").encode()
+version = subprocess.check_output(["dpkg-deb", "-f", deb, "Version"], text=True).strip()
+records = []
+for name in ("orca", "orca-github"):
+    source = deb.with_name(f"{name}_{version}_aarch64.deb")
+    fields = subprocess.check_output(["dpkg-deb", "-f", source], text=True).rstrip()
+    control = Parser().parsestr(fields)
+    if (control["Package"], control["Version"], control["Architecture"]) != (name, version, "aarch64"):
+        raise ValueError(f"Unexpected control in {source}")
+    target = pool / source.name
+    shutil.copyfile(source, target)
+    records.append(f"{fields}\nFilename: {target.relative_to(root)}\n"
+                   f"Size: {target.stat().st_size}\nSHA256: {digest(target)}\n\n")
+data = "".join(records).encode()
 (binary / "Packages").write_bytes(data)
 (binary / "Packages.gz").write_bytes(gzip.compress(data, mtime=0))
 with (suite / "Release").open("w") as out:

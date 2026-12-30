@@ -35,6 +35,8 @@ apt-cache policy orca glibc gcc-libs-glibc patchelf-glibc ca-certificates-glibc
 
 ## 3. 패키지 설치
 
+이 실습은 기본 구성으로 진행합니다. 공개판 1.4.326-1에는 기본 구성만 있습니다. 메타패키지 배포 후에는 [설치 구성 선택](../how-to/apt.md)에서 필요한 도구를 함께 고를 수 있습니다.
+
 ```sh
 pkg install orca
 . "$PREFIX/etc/profile.d/start-services.sh"

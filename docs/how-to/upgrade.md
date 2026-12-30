@@ -49,6 +49,8 @@ dpkg-query -W orca
 orca-ide-termux --version
 ```
 
+메타패키지까지 갱신하려면 위 설치 명령에 설치된 이름을 함께 적습니다. GitHub 구성에서는 `pkg install orca orca-github`를 실행합니다. 메타패키지에는 서버 파일이나 별도 설치 스크립트가 없습니다.
+
 전체 패키지를 갱신하는 `pkg upgrade`도 Orca가 갱신 대상이면 먼저 같은 중지·백업 절차를 거칩니다. 프로그램 교체 시 직전 설치는 `~/.local/share/orca-server.previous`에 보존됩니다. 이 디렉터리를 직접 바꾸면 dpkg의 버전 기록과 어긋납니다.
 
 기존에 자동 시작 중이었다면 다음을 실행합니다.

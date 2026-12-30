@@ -1,6 +1,6 @@
 # 서명된 저장소에서 Orca 설치하기
 
-새 Android ARM64 Termux용 커뮤니티 저장소입니다. Termux 공식 저장소에 등재된 패키지가 아닙니다. 지원하는 설치 명령은 `pkg install orca`입니다. 처음이라면 [첫 설치와 모바일 연결](../tutorials/termux-orca-server.md)을 따라가세요. 기존 설치나 수동 프로필을 발견하면 설치가 중단됩니다.
+새 Android ARM64 Termux용 커뮤니티 저장소입니다. Termux 공식 저장소에 등재된 패키지가 아닙니다. 기본 설치 명령은 `pkg install orca`입니다. 처음이라면 [첫 설치와 모바일 연결](../tutorials/termux-orca-server.md)을 따라가세요. 기존 설치나 수동 프로필을 발견하면 설치가 중단됩니다.
 
 ## 최초 등록
 
@@ -15,32 +15,56 @@ pkg install glibc-repo curl gnupg
 
 ### 공개키 지문 대조와 저장소 등록
 
-[공개키](https://rino0601.github.io/orca-termux/keys/orca.gpg)를 받아 **별도로 신뢰한 저장소 사본이나 관리자에게 확인한 지문**과 대조합니다. 이 릴리즈의 전체 지문은 `31903C49963763BD311BDB0BEF44C25C1F8981AA`입니다. 불일치하면 중단합니다.
+저장소를 복제할 필요가 없습니다. 표준 Termux의 [등록 파일](https://rino0601.github.io/orca-termux/orca.list)과 [공개키](https://rino0601.github.io/orca-termux/keys/orca.gpg)를 받아 **별도로 신뢰한 저장소 사본이나 관리자에게 확인한 지문**과 대조합니다. 이 릴리즈의 전체 지문은 `31903C49963763BD311BDB0BEF44C25C1F8981AA`입니다. 불일치하면 중단합니다.
 
 ```sh
 (
-  set -eu
-  tmp=$(mktemp)
-  trap 'rm "$tmp"' EXIT
+  set -euo pipefail
+  test "$PREFIX" = /data/data/com.termux/files/usr
+  tmp=$(mktemp -d)
+  trap 'rm -r -- "$tmp"' EXIT
   base=https://rino0601.github.io/orca-termux
-  curl -fsSL "$base/keys/orca.gpg" -o "$tmp"
+  curl -fsS --proto '=https' "$base/keys/orca.gpg" -o "$tmp/orca.gpg"
+  curl -fsS --proto '=https' "$base/orca.list" -o "$tmp/orca.list"
   expected=31903C49963763BD311BDB0BEF44C25C1F8981AA
-  actual=$(gpg --batch --show-keys --with-colons "$tmp" | awk -F: '$1=="fpr"{print $10}')
+  actual=$(gpg --batch --show-keys --with-colons "$tmp/orca.gpg" | awk -F: '$1=="fpr"{print $10}')
   test "$actual" = "$expected"
-  key="$PREFIX/etc/apt/keyrings/orca.gpg"
-  list="$PREFIX/etc/apt/sources.list.d/orca.list"
-  for path in "$key" "$list"; do
-    if [ -e "$path" ] || [ -L "$path" ]; then
-      echo "기존 등록을 확인하세요: $path" >&2
+  list_sha256=e3d6526ff8f3941f6520b3f1fc2d0ef714fd02b703cd4ec6e09a24db7b8d0af9
+  printf '%s  %s\n' "$list_sha256" "$tmp/orca.list" | sha256sum -c -
+  etc="$PREFIX/etc/apt"
+  key="$etc/keyrings/orca.gpg"
+  list="$etc/sources.list.d/orca.list"
+  for f in "$etc/sources.list" "$etc"/sources.list.d/*.list "$etc"/sources.list.d/*.sources; do
+    if [ "$f" != "$list" ] && [ -f "$f" ] && grep -Fq -e "$base/apt" -e "$key" "$f"; then
+      echo "기존 등록을 확인하세요: $f" >&2
       exit 1
     fi
   done
-  install -Dm644 "$tmp" "$key"
-  printf 'deb [arch=aarch64 signed-by=%s] %s/apt stable main\n' "$key" "$base" > "$list"
+  for path in "$key" "$list"; do
+    if [ -e "$path" ] || [ -L "$path" ]; then
+      test -f "$path" && test ! -L "$path" && cmp -s "$tmp/${path##*/}" "$path" || {
+        echo "기존 파일을 확인하세요: $path" >&2
+        exit 1
+      }
+    fi
+  done
+  if [ ! -e "$key" ]; then install -Dm644 "$tmp/orca.gpg" "$key"; fi
+  if [ ! -e "$list" ]; then install -Dm644 "$tmp/orca.list" "$list"; fi
 )
 ```
 
-공개키는 이 저장소에만 적용됩니다. 서명 오류가 나면 기기 시간과 지문을 확인하고, 검증을 비활성화하지 마세요.
+등록 파일의 SHA-256은 `https://rino0601.github.io/orca-termux/apt`의 `stable main`, aarch64와 전용 `signed-by` 경로가 지정된 한 줄 전체를 검증합니다. 공개키는 이 저장소에만 적용됩니다. 이전 방식으로 등록한 동일한 파일은 그대로 사용합니다. 검사 오류가 나면 설치를 멈추고 기존 파일과 다른 저장소 등록을 확인하세요. 서명 오류가 나면 기기 시간과 지문을 확인하고, 검증을 비활성화하지 마세요.
+
+## 설치 구성 선택
+
+공개판 `1.4.326-1`에서는 `orca`만 제공합니다. 아래 메타패키지는 두 패키지를 포함한 정식 Release가 배포되고 색인을 갱신한 뒤 사용할 수 있습니다. main의 문서 갱신만으로는 패키지가 추가되지 않습니다.
+
+| 원하는 기능 | 실행할 명령 한 가지 | 구성 |
+| --- | --- | --- |
+| 서버와 모바일 연결 | `pkg install orca` | 기본 서버와 필수 의존성 |
+| GitHub 작업 | `pkg install orca-github` | orca, gh, git, openssh |
+
+기본 패키지의 `Suggests`는 선택 도구 세 개를 안내합니다. 기본 APT 설정에서는 이 도구들을 자동 설치하지 않습니다. 메타패키지는 의존성으로 도구를 추가합니다. 서버와 서비스는 한 벌만 설치됩니다. GitHub 인증은 [gh 로그인](install-gh.md)을 따르세요.
 
 ## 설치와 연결
 
@@ -50,6 +74,8 @@ apt-cache policy orca glibc gcc-libs-glibc patchelf-glibc ca-certificates-glibc
 ```
 
 `orca`는 `https://rino0601.github.io/orca-termux/apt`에서, 나머지 네 패키지는 Termux glibc 저장소에서 후보 버전이 표시되어야 합니다. 서명 오류나 후보 누락이 있으면 [색인부터 점검](diagnose-server-not-starting.md)하세요.
+
+추가 구성을 원하면 `apt-cache policy orca-github`로 원하는 패키지의 공개 후보를 확인하세요. 아래 첫 줄만 표에서 선택한 명령으로 바꿉니다. 기존 서버에 도구를 추가할 때 서버도 갱신될 예정이면 먼저 [중지와 백업](upgrade.md)을 진행하세요.
 
 ```sh
 pkg install orca
@@ -84,6 +110,18 @@ mkdir -p "$HOME/orca-debs"
 [서비스 중지, 백업, 패키지 업데이트와 복구](upgrade.md)를 순서대로 진행합니다. 재설치 전에 기존 설정 파일을 지우지 마세요.
 
 ## 제거
+
+메타패키지를 제거하면 자동 설치된 의존 패키지가 나중에 정리 대상이 될 수 있습니다. 유지할 항목은 먼저 수동 설치로 표시합니다. GitHub 구성에서 서버만 유지하려면 아래처럼 제거 계획을 확인하세요.
+
+```sh
+apt-mark manual orca
+apt-get -s remove orca-github
+pkg uninstall orca-github
+```
+
+계속 쓸 도구도 `apt-mark manual git`처럼 표시합니다. 자동 설치된 도구가 남으면 `apt-get -s autoremove`로 다른 패키지까지 포함되는지 확인하세요.
+
+서버까지 제거하면 이를 요구하는 메타패키지도 제거 대상입니다. `apt-get -s remove orca`로 목록을 확인하고 다음 절차를 따르세요.
 
 [부팅 설정](disable-autostart.md)까지 해제하려면 패키지의 비교용 원본이 남아 있는 제거 전에 진행합니다.
 

@@ -1,0 +1,1 @@
+deb [arch=aarch64 signed-by=@KEY@] file://@REPO@ stable main

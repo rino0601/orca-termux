@@ -1,0 +1,11 @@
+Package: orca
+Version: 1.4.326-2
+Architecture: aarch64
+Maintainer: Orca Termux <apt@rino0601.github.io>
+Section: utils
+Priority: optional
+Depends: bash, coreutils, curl, ca-certificates, tar, gzip, grep, sed, util-linux, runit, termux-services, glibc, gcc-libs-glibc, patchelf-glibc, ca-certificates-glibc
+Suggests: gh, git, openssh
+Homepage: https://github.com/rino0601/orca-termux
+Description: Community installer for Orca headless server on Termux
+ Downloads the pinned upstream ARM64 release on the device.

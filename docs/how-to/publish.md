@@ -4,7 +4,7 @@ GitHub Pages는 문서 루트와 `/apt/`, `/keys/`를 한 번에 배포합니다
 
 ## 문서 배포
 
-main 푸시 또는 Actions의 **Publish docs and Termux APT** 수동 실행은 Zensical 문서를 빌드합니다. 공개키와 두 서명, Release 본문, Packages 및 압축본, deb까지 공개 사이트에서 검증해 그대로 복원합니다. 패키지 빌드와 서명 작업은 건너뜁니다. 최초 Release 전의 1.4.326-1은 `packaging/bootstrap.sha256`의 일곱 해시도 대조합니다.
+main 푸시 또는 Actions의 **Publish docs and Termux APT** 수동 실행은 Zensical 문서를 빌드합니다. 공개키와 두 서명, Release 본문, Packages 및 압축본, 색인의 모든 deb까지 공개 사이트에서 검증해 그대로 복원합니다. 패키지 빌드와 서명 작업은 건너뜁니다. 최초 Release 전의 1.4.326-1은 `packaging/bootstrap.sha256`의 일곱 해시도 대조합니다.
 
 ```sh
 mise run pages
@@ -13,12 +13,14 @@ mise run verify-pages
 
 첫 명령은 로컬 문서에 검증한 공개 파일을 합칩니다. 두 번째 명령은 배포된 사이트를 다시 검사합니다. 인터넷 연결, curl, gpgv, dpkg-deb와 문서 빌드 환경이 필요합니다. 복원에 실패하면 배포가 중단되고 직전 사이트가 유지됩니다. 네트워크와 서명, 공개 버전을 확인하세요. 빈 색인이나 로컬 개발판으로 대체하지 마세요.
 
+공개 등록 파일의 원본은 `packaging/apt/orca.list`입니다. 두 배포 경로 모두 `mise/tasks/pages --assets`로 이를 사이트 루트에 복사합니다. 등록 파일을 바꿀 때는 허용 출처와 전용 키 경로를 검토하고 `sha256sum packaging/apt/orca.list`의 결과로 [설치 안내](apt.md)의 `list_sha256`을 갱신합니다. `sh packaging/test-apt.sh`로 공개 설정과 격리한 로컬 등록을 확인하세요. 로컬 설정은 공개하지 않습니다.
+
 ## 패키지 공개
 
-1. [공식 릴리즈](https://github.com/stablyai/orca/releases)의 Linux ARM64 원본과 체크섬을 대조합니다. 원본을 재배포하지 않습니다. `packaging/release`에 VERSION과 SHA256을 기록합니다. 같은 원본에서 설치기가 바뀌면 REVISION을 올립니다. 이전 공개 버전보다 커야 합니다.
-2. `packaging/lib/install`은 postinst에서 불러오며 `packaging/runtime/`의 파일과 함께 패키지에 들어갑니다. Termux에서 `mise run package`, `mise run test-package --inspect`, `mise run test-package`로 임시 홈 설치·교체·제거를 시험합니다. 승인한 변경을 main에 병합하고 문서 배포 완료를 확인합니다. 이때 공개 패키지는 바뀌지 않습니다.
+1. [공식 릴리즈](https://github.com/stablyai/orca/releases)의 Linux ARM64 원본과 체크섬을 대조합니다. 원본을 재배포하지 않습니다. `packaging/release`에 VERSION과 SHA256을 기록합니다. 같은 원본에서 설치기가 바뀌면 REVISION을 올립니다. 이전 공개 버전보다 커야 합니다. `packaging/orca/control`, `packaging/orca-github/control`의 `Version`도 모두 같은 `VERSION-REVISION`으로 맞춥니다. 불일치하면 빌드가 멈춥니다. 개발판만 임시 사본의 버전에 `~local.날짜시각`을 붙입니다.
+2. `packaging/lib/install`은 postinst에서 불러오며 `packaging/runtime/`의 파일과 함께 `orca`에만 들어갑니다. `orca-github`는 관리 스크립트나 실행 파일 없이 의존성만 묶습니다. Termux에서 `mise run package`, `mise run test-package --inspect`, `mise run test-package`로 임시 홈 설치·교체·제거를 시험합니다. 승인한 변경을 main에 병합하고 문서 배포 완료를 확인합니다. 이때 공개 패키지는 바뀌지 않습니다.
 3. main HEAD에 `orca-vVERSION-REVISION` 형식의 태그를 지정하고 GitHub의 정식 Release를 **Publish**합니다. 예를 들어 VERSION이 1.4.326이고 REVISION이 2라면 `orca-v1.4.326-2`입니다. 배포 검증이 끝날 때까지 main 이동과 후속 릴리즈를 피합니다.
-4. **Orca release published**와 뒤따르는 **Publish docs and Termux APT**의 성공을 확인합니다. `mise run verify-pages`로 결과를 확인하고 Termux에서 `apt-get update`, `apt-cache policy orca`로 후보 버전을 확인합니다.
+4. **Orca release published**와 뒤따르는 **Publish docs and Termux APT**의 성공을 확인합니다. `mise run verify-pages`로 두 deb의 이름·버전·아키텍처와 서명된 색인 및 해시를 확인하고 Termux에서 `apt-get update`, `apt-cache policy orca orca-github`로 후보 버전을 확인합니다.
 
 단순 태그 푸시, 초안, 사전 릴리즈는 서명 대상이 아닙니다. Release 알림은 키나 쓰기 권한이 없습니다. main에서 실행하는 후속 워크플로가 GitHub API로 공개 상태, 태그, 원래 실행의 커밋, main HEAD와 버전을 검증합니다. 검증한 main 커밋만 서명 작업에서 사용합니다. 전용 비밀 이름은 `ORCA_APT_RELEASE_KEY`입니다. `apt-signing`은 main만 허용하고 Pages 쓰기 및 OIDC 권한은 배포 작업에만 둡니다. 동일한 Pages 대기열에서 배포를 직렬화합니다.
 

@@ -8,6 +8,7 @@
 | --- | --- |
 | `apt-cache policy orca` | 설치 버전과 후보 버전, 출처를 표시합니다. |
 | `pkg install orca` | 처음 설치하거나 후보 버전으로 갱신합니다. |
+| `pkg install orca-github` | 메타패키지 배포 후 서버와 gh, git, openssh를 설치합니다. |
 | `dpkg --configure orca` | 설정 단계가 실패한 패키지를 다시 구성합니다. |
 | `pkg uninstall orca` | 패키지 관리 대상만 제거하고 프로필을 보존합니다. |
 | `orca-ide-termux --version` | 활성 설치의 버전을 표시합니다. |
