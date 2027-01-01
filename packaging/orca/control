@@ -1,5 +1,5 @@
 Package: orca
-Version: 1.4.328-1
+Version: 1.4.329-1
 Architecture: aarch64
 Maintainer: Orca Termux <apt@rino0601.github.io>
 Section: utils
