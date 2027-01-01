@@ -139,12 +139,70 @@ def verify(info, candidate=None):
                 print("Runtime OK:", expected)
 
 
-def duplicate(branch):
+BRANCH = "automation/update-orca"
+LABEL = "automated-update"
+BOT = "github-actions[bot]"
+API = f"repos/{REPO}"
+WEB = f"https://github.com/{REPO}"
+
+
+def description(version, digest, sha, run):
+    title = f"Update Orca to {version}-1"
+    body = (f"https://github.com/{SOURCE}/releases/tag/v{version}\n\n"
+            f"Linux ARM64 SHA256: `{digest}`\n\n"
+            f"검증한 변경: {WEB}/commit/{sha}\n\n"
+            f"검증 실행: {WEB}/actions/runs/{run}\n\n"
+            "ARM64 Linux에서 배포본 구조와 Node·CLI 버전, 두 deb 구성을 확인했습니다. "
+            "Termux 시험 중에는 testing 라벨을 유지하세요. 공개 APT 배포는 별도 Release가 필요합니다.")
+    return title, body
+
+
+def managed(pr):
+    require(pr["user"]["login"] == BOT and pr["head"]["repo"]["full_name"] == REPO
+            and pr["head"]["ref"] == BRANCH and pr["base"]["ref"] == "main"
+            and not pr["draft"] and LABEL in {x["name"] for x in pr["labels"]},
+            "not a managed update PR")
+    sha = pr["head"]["sha"]
+    title = re.fullmatch(rf"Update Orca to ({VERSION})-1", pr["title"])
+    digest = re.search(r"SHA256: `([0-9a-f]{64})`", pr["body"])
+    run = re.search(r"/actions/runs/([0-9]+)", pr["body"])
+    require(title and digest and run and re.fullmatch("[0-9a-f]{40}", sha)
+            and description(title[1], digest[1], sha, run[1]) == (pr["title"], pr["body"]),
+            "PR head or description changed; inspect manually")
+    return title[1], digest[1]
+
+
+def state():
     owner = REPO.split("/")[0]
-    pulls = github(f"repos/{REPO}/pulls?state=all&base=main&head={owner}:{branch}")
+    pulls = github(f"{API}/pulls?state=all&head={owner}:{BRANCH}&sort=created&direction=desc")
+    labeled = github(f"{API}/issues?state=open&labels={LABEL}")
+    opened = [p for p in pulls if p["state"] == "open"]
+    require(len(opened) <= 1 and {p["number"] for p in opened} ==
+            {i["number"] for i in labeled if "pull_request" in i}, "conflicting update PRs")
+    if opened:
+        return opened[0]
     if pulls:
-        print(f"Skipping existing PR #{int(pulls[0]['number'])}")
-    return bool(pulls)
+        require(pulls[0]["merged_at"], "closed without merge; review before resuming")
+        return pulls[0]
+    return None
+
+
+def plan(pr, version, digest, manual):
+    if pr is None:
+        return "publish"
+    if "testing" in {x["name"] for x in pr["labels"]}:
+        return "hold"
+    previous, prior_hash = managed(pr)
+    if version == previous:
+        require(digest == prior_hash, "digest changed for proposed version")
+        return "skip"
+    if version_number(version) < version_number(previous):
+        return "validate" if manual else "skip"
+    return "publish"
+
+
+def snapshot(pr):
+    return f"{pr['number']}:{pr['state']}:{pr['head']['sha']}" if pr else "new"
 
 
 def apply(edits):
@@ -157,47 +215,90 @@ def main(mode, tag=""):
     version, digest, _, _ = info
     edits = changes(version, digest)
     if not edits:
-        print(f"Skipping v{version}: not newer")
-        return
-    branch = f"automation/orca-v{version}"
-    if mode in ("probe", "publish") and duplicate(branch):
+        print(f"Skipping v{version}: not newer than main")
         return
     if mode == "probe":
+        pr = state()
+        action = plan(pr, version, digest, bool(tag))
+        print(f"v{version}: {action}")
+        if action in ("hold", "skip"):
+            return
         with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-            out.write(f"tag=v{version}\ndigest={digest}\n")
+            out.write(f"tag=v{version}\ndigest={digest}\naction={action}\nsnapshot={snapshot(pr)}\n")
         return
     if mode in ("publish", "validate"):
         require(digest == os.environ["EXPECTED_SHA256"] and tag == "v" + version, "release changed")
     else:
         require(mode in ("check", "update"), "invalid mode")
-    if mode != "publish":
-        verify(info, edits if mode == "validate" else None)
-    if mode in ("check", "validate"):
-        return
-    apply(edits)
     if mode == "publish":
-        create_pr(version, digest, branch)
+        propose(version, digest, edits)
+    else:
+        verify(info, edits if mode == "validate" else None)
+        if mode == "update":
+            apply(edits)
 
 
-def create_pr(version, digest, branch):
-    def run(*args):
-        subprocess.run(args, check=True)
+def git(*args):
+    return subprocess.check_output(["git", *args], text=True).strip()
 
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-    require(head == github(f"repos/{REPO}/commits/main")["sha"], "main moved, rerun workflow")
-    title = f"Update Orca to {version}-1"
-    run("git", "switch", "-c", branch)
-    run("git", "-c", "user.name=github-actions[bot]", "-c",
-        "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-        "commit", "--only", "-m", title, "--", RELEASE, *CONTROLS)
-    run("git", "-c", "credential.helper=!gh auth git-credential", "push", "origin", f"HEAD:refs/heads/{branch}")
-    body = (f"https://github.com/{SOURCE}/releases/tag/v{version}\n\n"
-            f"Linux ARM64 SHA256: `{digest}`\n\n"
-            f"검증 실행: https://github.com/{REPO}/actions/runs/{os.environ['GITHUB_RUN_ID']}\n\n"
-            "ARM64 Linux에서 배포본 구조와 Node·CLI 버전, 두 deb 구성을 확인했습니다. "
-            "병합 전 Termux 설치·교체 결과를 검토하세요. 공개 APT 배포는 별도 Release가 필요합니다.")
-    run("gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", branch,
-        "--title", title, "--body", body)
+
+def guard(version, digest, base):
+    require(base == github(f"{API}/commits/main")["sha"], "main moved, rerun workflow")
+    pr = state()
+    require(snapshot(pr) == os.environ["EXPECTED_PR"] and plan(pr, version, digest, False) == "publish",
+            "PR moved or paused during validation")
+    return pr
+
+
+def propose(version, digest, edits):
+    base = git("rev-parse", "HEAD")
+    pr = guard(version, digest, base)
+    active = pr and pr["state"] == "open"
+    ref = "refs/heads/" + BRANCH
+    remote = git("ls-remote", "origin", ref)
+    parents = ["-p", base]
+    if remote:
+        require(pr and remote.split()[0] == pr["head"]["sha"], "unexpected branch tip")
+        old = pr["head"]["sha"]
+        git("fetch", "--no-tags", "origin", ref)
+        require(git("rev-parse", "FETCH_HEAD") == old, "concurrent push")
+        if active:
+            # Never check out or execute PR files in the write job.
+            previous = changes(*managed(pr))
+            common = git("merge-base", base, old)
+            require(previous and set(git("diff", "--name-only", common, old).splitlines())
+                    == set(map(str, previous)), "unexpected PR files")
+            for path, expected in previous.items():
+                require(git("show", f"{old}:{path}") + "\n" == expected, "unexpected PR content")
+            parents = ["-p", old]
+            if common != base:
+                parents += ["-p", base]
+        elif git("merge-base", base, old) != old:
+            # Squash/rebase left the merged tip outside main. Preserve its ancestry.
+            parents += ["-p", old]
+    else:
+        require(not active, "open PR branch disappeared")
+    apply(edits)
+    git("add", "--", *edits)
+    run = os.environ["GITHUB_RUN_ID"]
+    sha = git("-c", f"user.name={BOT}", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+              "commit-tree", git("write-tree"), *parents, "-m", f"Update Orca to {version}-1",
+              "-m", f"Validation: {WEB}/actions/runs/{run}")
+    title, body = description(version, digest, sha, run)
+    guard(version, digest, base)
+    git("-c", "credential.helper=!gh auth git-credential", "push", "origin", f"{sha}:{ref}")
+    if active:
+        current = github(f"{API}/pulls/{pr['number']}")
+        require(current["head"]["sha"] == sha and current["state"] == "open" and
+                current["title"] == pr["title"] and current["body"] == pr["body"] and
+                {x["name"] for x in current["labels"]} == {x["name"] for x in pr["labels"]},
+                "PR changed after push; inspect manually")
+        subprocess.run(["gh", "api", "--silent", "-X", "PATCH", f"{API}/pulls/{pr['number']}",
+                        "-f", "title=" + title, "-f", "body=" + body], check=True)
+    else:
+        subprocess.run(["gh", "pr", "create", "--repo", REPO, "--base", "main", "--head", BRANCH,
+                        "--label", LABEL, "--title", title, "--body", body], check=True)
+    print(f"Published v{version}: {sha}")
 
 
 if __name__ == "__main__":

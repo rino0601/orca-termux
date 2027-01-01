@@ -54,12 +54,44 @@ class Upstream(unittest.TestCase):
         for control in u.CONTROLS:
             self.assertEqual(control.read_text(), "Version: 1.4.10-1\n")
 
-    def test_duplicate_and_stale(self):
-        with patch.object(u, "create_pr") as create:
-            for mode in ("probe", "publish"):
-                self.api.side_effect = [self.data, [{"number": 12}]]
-                u.main(mode)
-            self.api.side_effect = [self.data, []]
+    def proposal(self):
+        sha = "c" * 40
+        title, body = u.description("1.4.11", "a"*64, sha, "12")
+        return dict(number=42, title=title, body=body, draft=False, state="open",
+                    head=dict(sha=sha, repo=dict(full_name=u.REPO), ref=u.BRANCH),
+                    base=dict(ref="main"), user=dict(login=u.BOT), labels=[dict(name=u.LABEL)])
+
+    def test_rolling(self):
+        pr = self.proposal()
+        self.assertEqual(u.plan(None, "1.4.10", "b"*64, False), "publish")
+        for manual in [False, True]:
+            self.assertEqual(u.plan(pr, "1.4.11", "a"*64, manual), "skip")
+            self.assertEqual(u.plan(pr, "1.4.10", "b"*64, manual), "validate" if manual else "skip")
+        pr["labels"].append(dict(name="testing"))
+        self.assertEqual(u.plan(pr, "1.4.12", "b"*64, False), "hold")
+        pr["labels"].pop()
+        self.assertEqual(u.plan(pr, "1.4.12", "b"*64, False), "publish")
+        pr.update(state="closed", merged_at="now")
+        self.api.side_effect = [[pr], []]
+        self.assertEqual(u.plan(u.state(), "1.4.12", "b"*64, False), "publish")
+
+    def test_conflicts(self):
+        pr = self.proposal()
+        for field, value in [("labels", []), ("title", "edited"), ("body", "edited"),
+                             ("user", dict(login="user")), ("draft", True)]:
+            with patch.dict(pr, {field: value}), self.assertRaises(ValueError):
+                u.plan(pr, "1.4.12", "b"*64, False)
+        with patch.dict(pr["head"], sha="e"*40), self.assertRaises(ValueError):
+            u.managed(pr)
+        self.api.side_effect = [[pr, pr], []]
+        with self.assertRaises(ValueError):
+            u.state()
+        self.api.side_effect = [dict(sha="main")]
+        with patch.dict(os.environ, EXPECTED_PR="new"), patch.object(u, "state", return_value=pr), self.assertRaises(ValueError):
+            u.guard("1.4.12", "a"*64, "main")
+
+    def test_stale(self):
+        with patch.object(u, "propose") as create:
             with patch.dict(os.environ, EXPECTED_SHA256="b"*64), self.assertRaises(ValueError):
                 u.main("publish", "v1.4.10")
             create.assert_not_called()

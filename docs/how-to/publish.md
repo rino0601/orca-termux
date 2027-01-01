@@ -38,7 +38,22 @@ mise run test-package --inspect
 mise run test-package
 ```
 
-Actions는 버전별 `automation/orca-vX.Y.Z` 브랜치에서 main으로 보낸 이전 PR이 있으면 종료합니다. 닫힌 PR도 포함하므로 필요하면 이전 PR을 검토하세요. PR 생성 전 읽기 전용 ARM64 Linux 작업에서 두 deb의 구성과 번들 Node·CLI 버전을 검증합니다. 별도의 쓰기 작업이 main과 상류 메타데이터를 재확인하고 세 파일만 커밋합니다. 상류 코드를 실행하는 작업의 파일을 쓰기 작업으로 넘기지 않습니다. 브랜치 푸시 후 PR 생성에 실패하면 기존 브랜치와 main의 차이를 확인하고 해당 브랜치에서 PR을 여세요.
+### 업데이트 PR 하나로 검토하기
+
+Actions는 고정 브랜치 `automation/update-orca`와 `automated-update` 라벨을 사용합니다. 새 정식판이 검증되면 기존 PR에 버전별 커밋을 추가하고 제목·본문의 버전, 해시, 커밋 및 검증 실행 링크를 갱신합니다. 병합 뒤에는 다음 새 버전에서 새 PR을 엽니다. 커밋 이력을 그대로 보존하려면 일반 병합을 권장합니다. 병합 없이 닫은 PR은 자동으로 다시 열지 않습니다.
+
+- **시험 고정** — 열린 PR에 `testing` 라벨을 붙이고 진행 중인 실행이 끝나면 HEAD를 확인합니다. 라벨을 제거하면 다음 예약 실행이나 버전을 비운 수동 실행부터 갱신합니다.
+- **중간판 검증** — main보다 새롭고 열린 PR보다 낮은 태그를 수동 지정하면 ARM64 검증만 실행합니다. 열린 PR을 되돌리지 않습니다. 같은 버전은 건너뜁니다.
+- **충돌 처리** — 브랜치 직접 푸시, 제목·본문 편집, 라벨 삭제, 중복 PR 또는 검증 중 상태 변경이 감지되면 갱신을 중단합니다. 시험 의견은 댓글로 남기세요. 푸시와 PR 갱신은 별개 작업이므로 중간 실패 시 브랜치 HEAD와 실행 기록을 대조한 뒤 관리자에게 복구를 요청하세요.
+
+```sh
+gh pr list --label automated-update --state all
+git fetch origin main automation/update-orca
+git log --format='%h %s%n%b' origin/main..origin/automation/update-orca
+gh run list --workflow upstream.yml
+```
+
+각 커밋의 본문에 검증 실행 URL이 있습니다. 이전 버전은 해당 커밋의 `packaging/release`와 두 control을 확인합니다. PR 생성 전에 읽기 전용 ARM64 Linux 작업에서 두 deb 구성과 번들 Node·CLI 버전을 검증합니다. 쓰기 작업은 main과 상류 메타데이터를 재확인하고 세 파일만 변경합니다. 상류 코드를 실행하는 작업의 파일을 쓰기 작업으로 넘기지 않습니다.
 
 `GITHUB_TOKEN`으로 생성한 PR은 후속 CI가 실행되지 않을 수 있습니다. 자동화 실행 로그와 세 파일의 변경을 확인하고, 병합 전에 Termux에서 격리 설치와 이전 버전 교체, 프로필 보존 및 서비스 준비 상태를 확인합니다. 자동 병합이나 자동 패키지 공개는 하지 않습니다.
 
