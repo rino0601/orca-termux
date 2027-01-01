@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 from pathlib import Path
 
 SOURCE = "stablyai/orca"
@@ -250,6 +251,22 @@ def guard(version, digest, base):
     return pr
 
 
+def wait_for_head(pr, sha):
+    # GitHub may still return the previous PR tip immediately after a push.
+    for delay in (0, 1, 2, 4, 8, 16):
+        time.sleep(delay)
+        current = github(f"{API}/pulls/{pr['number']}")
+        require(current["state"] == "open" and current["title"] == pr["title"]
+                and current["body"] == pr["body"] and not current["draft"]
+                and current["base"]["ref"] == "main"
+                and {x["name"] for x in current["labels"]} == {x["name"] for x in pr["labels"]},
+                "PR changed after push; inspect manually")
+        if current["head"]["sha"] == sha:
+            return
+        require(current["head"]["sha"] == pr["head"]["sha"], "unexpected PR tip")
+    raise ValueError("PR head did not catch up; inspect manually")
+
+
 def propose(version, digest, edits):
     base = git("rev-parse", "HEAD")
     pr = guard(version, digest, base)
@@ -271,8 +288,9 @@ def propose(version, digest, edits):
             for path, expected in previous.items():
                 require(git("show", f"{old}:{path}") + "\n" == expected, "unexpected PR content")
             parents = ["-p", old]
-            if common != base:
-                parents += ["-p", base]
+            # Keep unrelated main changes out of each version commit.
+            require(not git("diff", "--name-only", common, base, "--", *edits), "main pins changed")
+            git("read-tree", common)
         elif git("merge-base", base, old) != old:
             # Squash/rebase left the merged tip outside main. Preserve its ancestry.
             parents += ["-p", old]
@@ -288,11 +306,7 @@ def propose(version, digest, edits):
     guard(version, digest, base)
     git("-c", "credential.helper=!gh auth git-credential", "push", "origin", f"{sha}:{ref}")
     if active:
-        current = github(f"{API}/pulls/{pr['number']}")
-        require(current["head"]["sha"] == sha and current["state"] == "open" and
-                current["title"] == pr["title"] and current["body"] == pr["body"] and
-                {x["name"] for x in current["labels"]} == {x["name"] for x in pr["labels"]},
-                "PR changed after push; inspect manually")
+        wait_for_head(pr, sha)
         subprocess.run(["gh", "api", "--silent", "-X", "PATCH", f"{API}/pulls/{pr['number']}",
                         "-f", "title=" + title, "-f", "body=" + body], check=True)
     else:

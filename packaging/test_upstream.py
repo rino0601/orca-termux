@@ -90,6 +90,18 @@ class Upstream(unittest.TestCase):
         with patch.dict(os.environ, EXPECTED_PR="new"), patch.object(u, "state", return_value=pr), self.assertRaises(ValueError):
             u.guard("1.4.12", "a"*64, "main")
 
+    @patch("upstream.time.sleep")
+    def test_delayed_head(self, sleep):
+        pr = self.proposal()
+        updated = dict(pr, head=dict(pr["head"], sha="e"*40))
+        self.api.side_effect = [pr, updated]
+        u.wait_for_head(pr, "e"*40)
+        self.assertEqual(sleep.call_count, 2)
+        for bad in [updated, dict(pr, title="edited"), dict(pr, labels=[dict(name="testing")])]:
+            self.api.side_effect = [bad]
+            with self.assertRaises(ValueError):
+                u.wait_for_head(pr, "f"*40)
+
     def test_stale(self):
         with patch.object(u, "propose") as create:
             with patch.dict(os.environ, EXPECTED_SHA256="b"*64), self.assertRaises(ValueError):
